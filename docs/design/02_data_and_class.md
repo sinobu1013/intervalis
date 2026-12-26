@@ -127,6 +127,8 @@ erDiagram
 | `soundEnabledGlobal` | `boolean` | `true` | `typeof === "boolean"` 以外は `true` | `SettingsView` のサウンド有効トグル変更時 |
 | `chimeType` | `"soft" \| "bright" \| "gentle"` | `"soft"` | 3値のいずれかでなければ `"soft"` | `SettingsView` の音色タイプ選択時 |
 | `lastSelectedPresetId` | `number \| null` | `null` | `typeof === "number"` かつ `Number.isInteger` でなければ `null` | `PresetBar` でのプリセット選択時、または新規プリセット作成成功時 (`saveLastPresetId`) |
+| `breakGuardMode` | `"strict" \| "warn" \| "off"` | `"strict"` | 3値のいずれかでなければ `"strict"` | `SettingsView` の休憩無視検知・動作モード選択時 |
+| `breakGuardSensitivity` | `"high" \| "normal" \| "low"` | `"normal"` | 3値のいずれかでなければ `"normal"` | `SettingsView` の休憩無視検知・検知感度選択時 |
 
 - **例外時フォールバック**: `loadSettings()` での `localStorage.getItem` / `JSON.parse` 失敗時は `{ ...DEFAULT_SETTINGS }` を返却し、`saveSettings()` での書き込み失敗（ストレージ制限等）は例外を握りつぶしてアプリ動作を継続します。
 
@@ -216,11 +218,15 @@ classDiagram
         +boolean soundEnabledGlobal
         +ChimeType chimeType
         +number lastSelectedPresetId
+        +BreakGuardMode breakGuardMode
+        +BreakGuardSensitivity breakGuardSensitivity
     }
 
     class TimerController {
         +TimerMode mode
         +TimerStatus status
+        +boolean pausedByBreakGuard
+        +number phaseSessionId
         +number currentCycle
         +number totalCycles
         +number remainingMs
@@ -232,10 +238,27 @@ classDiagram
         +start() void
         +pause() void
         +resume() void
+        +pauseByBreakGuard() void
+        +resumeFromBreakGuard() void
         +reset() void
         +skip() void
         +finishEarly() Promise~void~
         +selectMode(nextMode) void
+    }
+
+    class BreakGuardController {
+        +BreakGuardMode mode
+        +boolean isAutoPaused
+        +boolean isWarning
+        +boolean isSnoozed
+        +number activityScore
+        +number threshold
+        +snoozeCurrentBreak() void
+    }
+
+    class UseBreakGuardHook {
+        <<hook>>
+        +useBreakGuard(options) BreakGuardController
     }
 
     class DbConnection {
@@ -296,6 +319,7 @@ classDiagram
         <<module>>
         +sendDesktopNotification(title, body) Promise~boolean~
         +notifyPhaseComplete(done, next, min) Promise~void~
+        +notifyBreakGuard(mode) Promise~void~
     }
 
     class SettingsStorage {
@@ -360,6 +384,7 @@ classDiagram
     SettingsStorage ..> AppSettings : "persists"
 
     App --> UseTimerHook : "lifts timer state"
+    App --> UseBreakGuardHook : "lifts break guard"
     App --> UseWindowModeHook : "manages window mode"
     App --> PresetRepository : "loads / mutates"
     App --> SessionRepository : "loads / deletes"
@@ -370,10 +395,16 @@ classDiagram
     App --> SettingsView : "renders"
     App --> PresetModal : "renders"
 
+    UseBreakGuardHook ..> BreakGuardController : "returns"
+    UseBreakGuardHook --> TimerController : "auto-pause / auto-resume"
+    UseBreakGuardHook --> SoundModule : "break_guard_alert"
+    UseBreakGuardHook --> NotificationModule : "notifyBreakGuard"
     UseWindowModeHook ..> WindowModeController : "returns"
     TimerView --> PresetBar : "renders"
     TimerView ..> TimerController : "operates"
+    TimerView ..> BreakGuardController : "displays / snoozes"
     MiniTimerView ..> TimerController : "operates"
+    MiniTimerView ..> BreakGuardController : "displays / snoozes"
     HistoryView --> TodaySummaryCards : "renders"
     HistoryView --> SessionList : "renders"
     SettingsView --> SoundModule : "test chime"

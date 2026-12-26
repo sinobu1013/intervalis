@@ -46,3 +46,18 @@ export async function notifyPhaseComplete(
     `リフレッシュできましたか？次の作業（${nextDurationMinutes}分）を始めましょう。`,
   );
 }
+
+export async function notifyBreakGuard(mode: "strict" | "warn"): Promise<void> {
+  if (mode === "strict") {
+    await sendDesktopNotification(
+      "Intervalis — 休憩タイマーを一時停止しました",
+      "休憩中のPC操作を検知しました。手を止めて5秒待つと自動で再開します。",
+    );
+    return;
+  }
+
+  await sendDesktopNotification(
+    "Intervalis — 休憩時間です",
+    "休憩中のPC操作を検知しました。手を止めてリフレッシュしましょう。",
+  );
+}

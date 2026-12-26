@@ -1,11 +1,13 @@
 import { useEffect, type MouseEvent } from "react";
-import { Maximize2, Pause, Play } from "lucide-react";
+import { Maximize2, Pause, Play, ShieldOff } from "lucide-react";
 import { formatCountdown } from "../../lib/datetime";
 import type { TimerMode } from "../../types";
+import type { BreakGuardController } from "./useBreakGuard";
 import { getModeLabel, type TimerController } from "./useTimer";
 
 interface MiniTimerViewProps {
   timer: TimerController;
+  breakGuard: BreakGuardController;
   hasActivePreset: boolean;
   isTransitioning: boolean;
   onExitMiniMode: () => void;
@@ -51,6 +53,7 @@ const MINI_MODE_THEME: Record<
 
 export function MiniTimerView({
   timer,
+  breakGuard,
   hasActivePreset,
   isTransitioning,
   onExitMiniMode,
@@ -58,6 +61,9 @@ export function MiniTimerView({
 }: MiniTimerViewProps) {
   const theme = MINI_MODE_THEME[timer.mode];
   const isRunning = timer.status === "running";
+  const isAutoPaused = breakGuard.isAutoPaused;
+  const isWarning = breakGuard.isWarning;
+  const isGuardAlert = isAutoPaused || isWarning;
 
   // Spacebar shortcut for start / pause / resume in mini mode
   useEffect(() => {
@@ -127,44 +133,95 @@ export function MiniTimerView({
   return (
     <div
       onMouseDown={handleDragMouseDown}
-      className="relative flex h-screen w-screen cursor-grab select-none flex-col overflow-hidden border border-slate-700/80 bg-slate-950 text-slate-100 active:cursor-grabbing"
+      title={
+        isAutoPaused
+          ? "休憩中のPC操作を検知して一時停止中（手を止めて5秒で自動再開）"
+          : isWarning
+            ? "休憩時間です！手を止めてリフレッシュしましょう"
+            : undefined
+      }
+      className={`relative flex h-screen w-screen cursor-grab select-none flex-col overflow-hidden border bg-slate-950 text-slate-100 transition-colors duration-300 active:cursor-grabbing ${
+        isAutoPaused
+          ? "border-amber-500/90 ring-1 ring-inset ring-rose-500/40"
+          : isWarning
+            ? "border-amber-500/80 ring-1 ring-inset ring-amber-500/30"
+            : "border-slate-700/80"
+      }`}
     >
       {/* Subtle Ambient Phase Glow */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute -left-8 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-2xl transition-colors duration-500 ${theme.glowBg}`}
+        className={`pointer-events-none absolute -left-8 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-2xl transition-colors duration-500 ${
+          isAutoPaused
+            ? "bg-rose-500/25"
+            : isWarning
+              ? "bg-amber-500/25"
+              : theme.glowBg
+        }`}
       />
 
       {/* Compact Main Bar */}
-      <div className="relative flex flex-1 items-center justify-between gap-2.5 px-3.5">
+      <div className="relative flex flex-1 items-center justify-between gap-2 px-3.5">
         {/* Left: Phase Indicator + Remaining Time */}
         <div className="flex min-w-0 items-center gap-2.5">
           <div
             aria-hidden="true"
-            className={`h-9 w-1 shrink-0 rounded-full transition-colors duration-300 ${theme.barBg}`}
+            className={`h-9 w-1 shrink-0 rounded-full transition-colors duration-300 ${
+              isGuardAlert ? "bg-amber-400" : theme.barBg
+            }`}
           />
 
           <div className="flex min-w-0 flex-col justify-center">
-            <div className="flex items-center gap-1.5 text-[10px] font-medium leading-none">
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dotBg} ${
-                  isRunning ? "animate-pulse" : "opacity-60"
-                }`}
-              />
-              <span className={theme.labelText}>{getModeLabel(timer.mode)}</span>
-              {timer.status === "paused" ? (
-                <span className="text-amber-400/90">一時停止</span>
-              ) : timer.status === "idle" ? (
-                <span className="text-slate-500">待機</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-[10px] font-medium leading-none">
+              {isAutoPaused ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-rose-400"
+                  />
+                  <span className="truncate font-semibold text-amber-300">
+                    休憩中・停止
+                  </span>
+                </>
+              ) : isWarning ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-400"
+                  />
+                  <span className="truncate font-semibold text-amber-300">
+                    休憩中・警告
+                  </span>
+                </>
               ) : (
-                <span className="tabular-nums text-slate-500">
-                  {timer.currentCycle}/{timer.totalCycles}
-                </span>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${theme.dotBg} ${
+                      isRunning ? "animate-pulse" : "opacity-60"
+                    }`}
+                  />
+                  <span className={theme.labelText}>
+                    {getModeLabel(timer.mode)}
+                  </span>
+                  {timer.status === "paused" ? (
+                    <span className="text-amber-400/90">一時停止</span>
+                  ) : timer.status === "idle" ? (
+                    <span className="text-slate-500">待機</span>
+                  ) : (
+                    <span className="tabular-nums text-slate-500">
+                      {timer.currentCycle}/{timer.totalCycles}
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
-            <div className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-slate-50">
+            <div
+              className={`mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums ${
+                isGuardAlert ? "text-amber-50" : "text-slate-50"
+              }`}
+            >
               {formatCountdown(timer.remainingMs)}
             </div>
           </div>
@@ -172,6 +229,19 @@ export function MiniTimerView({
 
         {/* Right: Action Controls (non-draggable) */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {isGuardAlert && (
+            <button
+              type="button"
+              data-no-drag="true"
+              onClick={breakGuard.snoozeCurrentBreak}
+              aria-label="今回の休憩だけ検知を一時解除"
+              title="今回の休憩だけ検知を一時解除"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 transition-colors hover:bg-amber-500/25 hover:text-amber-100"
+            >
+              <ShieldOff className="h-3.5 w-3.5" />
+            </button>
+          )}
+
           <button
             type="button"
             data-no-drag="true"
@@ -182,7 +252,9 @@ export function MiniTimerView({
             className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               isRunning
                 ? "border border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700"
-                : `${theme.ctaBg} text-white shadow-sm`
+                : isAutoPaused
+                  ? "bg-amber-600 text-white shadow-sm hover:bg-amber-500"
+                  : `${theme.ctaBg} text-white shadow-sm`
             }`}
           >
             {isRunning ? (
@@ -212,7 +284,9 @@ export function MiniTimerView({
         className="relative h-[3px] w-full shrink-0 bg-slate-800/90"
       >
         <div
-          className={`h-full transition-[width,background-color] duration-300 ease-out ${theme.progressBg}`}
+          className={`h-full transition-[width,background-color] duration-300 ease-out ${
+            isGuardAlert ? "bg-amber-400" : theme.progressBg
+          }`}
           style={{ width: `${progressPercent}%` }}
         />
       </div>

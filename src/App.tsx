@@ -17,6 +17,7 @@ import {
 } from "./features/settings/settingsStorage";
 import { MiniTimerView } from "./features/timer/MiniTimerView";
 import { TimerView } from "./features/timer/TimerView";
+import { useBreakGuard } from "./features/timer/useBreakGuard";
 import { useTimer } from "./features/timer/useTimer";
 import { useWindowMode } from "./features/timer/useWindowMode";
 import { formatSummaryDurationJa } from "./lib/datetime";
@@ -151,11 +152,17 @@ export function App() {
     [presets, selectedPresetId],
   );
 
-  // Keep timer lifted at App root so switching tabs or window modes never interrupts a running countdown
+  // Keep timer & break guard lifted at App root so switching tabs or window modes never interrupts monitoring
   const timer = useTimer({
     activePreset,
     settings,
     onSessionRecorded: refreshHistory,
+  });
+
+  const breakGuard = useBreakGuard({
+    timer,
+    activePreset,
+    settings,
   });
 
   const windowMode = useWindowMode();
@@ -252,6 +259,7 @@ export function App() {
     return (
       <MiniTimerView
         timer={timer}
+        breakGuard={breakGuard}
         hasActivePreset={activePreset !== null}
         isTransitioning={windowMode.isTransitioning}
         onExitMiniMode={() => void windowMode.exitMiniMode()}
@@ -379,6 +387,7 @@ export function App() {
             presets={presets}
             activePreset={activePreset}
             timer={timer}
+            breakGuard={breakGuard}
             todaySummary={todaySummary}
             todaySessions={todaySessions}
             onSelectPreset={handleSelectPreset}

@@ -1,10 +1,13 @@
 import { useEffect } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckSquare,
   Pause,
   Play,
   RotateCcw,
+  ShieldAlert,
+  ShieldOff,
   SkipForward,
   Tag,
 } from "lucide-react";
@@ -16,12 +19,14 @@ import {
 } from "../../lib/datetime";
 import type { DailySummary, Preset, Session, TimerMode } from "../../types";
 import { PresetBar } from "../presets/PresetBar";
+import type { BreakGuardController } from "./useBreakGuard";
 import { getModeLabel, type TimerController } from "./useTimer";
 
 interface TimerViewProps {
   presets: Preset[];
   activePreset: Preset | null;
   timer: TimerController;
+  breakGuard: BreakGuardController;
   todaySummary: DailySummary;
   todaySessions: Session[];
   onSelectPreset: (preset: Preset) => void;
@@ -73,6 +78,7 @@ export function TimerView({
   presets,
   activePreset,
   timer,
+  breakGuard,
   todaySummary,
   todaySessions,
   onSelectPreset,
@@ -81,6 +87,8 @@ export function TimerView({
   onOpenHistoryTab,
 }: TimerViewProps) {
   const theme = MODE_THEME[timer.mode];
+  const isBreakMode = timer.mode === "break" || timer.mode === "long_break";
+  const isGuardAlert = breakGuard.isAutoPaused || breakGuard.isWarning;
 
   // Spacebar shortcut for start / pause / resume when not typing in an input
   useEffect(() => {
@@ -113,8 +121,9 @@ export function TimerView({
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - timer.progress);
 
-  const statusLabel =
-    timer.status === "running"
+  const statusLabel = breakGuard.isAutoPaused
+    ? "操作検知・一時停止中"
+    : timer.status === "running"
       ? theme.statusText
       : timer.status === "paused"
         ? "一時停止中"
@@ -134,11 +143,21 @@ export function TimerView({
       />
 
       {/* Main Timer Card */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-800/80 bg-slate-900/70 px-6 py-7 shadow-2xl">
+      <section
+        className={`relative overflow-hidden rounded-3xl border bg-slate-900/70 px-6 py-7 shadow-2xl transition-colors duration-300 ${
+          breakGuard.isAutoPaused
+            ? "border-amber-500/70"
+            : breakGuard.isWarning
+              ? "border-amber-500/50"
+              : "border-slate-800/80"
+        }`}
+      >
         {/* Ambient Phase Glow */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${theme.glowBg}`}
+          className={`pointer-events-none absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${
+            isGuardAlert ? "bg-amber-500/18" : theme.glowBg
+          }`}
         />
 
         {/* Top Bar: Mode Switcher + Cycle Dots */}
@@ -184,6 +203,54 @@ export function TimerView({
           </div>
         </div>
 
+        {/* Break Guard Alert / Snooze Banners */}
+        {breakGuard.isAutoPaused ? (
+          <div
+            role="alert"
+            className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/55 bg-gradient-to-r from-amber-500/15 to-rose-500/15 px-4 py-3 text-amber-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs font-medium leading-relaxed">
+                休憩中のPC操作を検知して一時停止しています。手を止めて5秒待つと自動で再開します
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={breakGuard.snoozeCurrentBreak}
+              className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-500/30"
+            >
+              今回の休憩だけ検知を一時解除
+            </button>
+          </div>
+        ) : breakGuard.isWarning ? (
+          <div
+            role="alert"
+            className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/12 px-4 py-3 text-amber-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs font-medium leading-relaxed">
+                休憩時間です！手を止めてリフレッシュしましょう
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={breakGuard.snoozeCurrentBreak}
+              className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-500/30"
+            >
+              今回の休憩だけ検知を一時解除
+            </button>
+          </div>
+        ) : isBreakMode && breakGuard.isSnoozed && breakGuard.mode !== "off" ? (
+          <div className="relative mt-4 flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/60 px-3.5 py-2 text-xs text-slate-400">
+            <ShieldOff className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <span>
+              今回の休憩はPC操作検知を一時解除しています（次の休憩で自動復帰）
+            </span>
+          </div>
+        ) : null}
+
         {/* Center: High-Visibility Circular Progress & Countdown */}
         <div className="relative my-6 flex flex-col items-center">
           <div className="relative flex h-[276px] w-[276px] items-center justify-center">
@@ -209,12 +276,18 @@ export function TimerView({
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
-                className={`${theme.ringStroke} transition-[stroke-dashoffset,stroke] duration-300 ease-out`}
+                className={`${
+                  breakGuard.isAutoPaused ? "stroke-amber-400" : theme.ringStroke
+                } transition-[stroke-dashoffset,stroke] duration-300 ease-out`}
               />
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-xs font-medium tracking-widest text-slate-400">
+              <span
+                className={`text-xs font-medium tracking-widest ${
+                  breakGuard.isAutoPaused ? "text-amber-300" : "text-slate-400"
+                }`}
+              >
                 {statusLabel}
               </span>
               <div className="mt-1.5 text-6xl font-semibold tracking-tight tabular-nums text-slate-50 sm:text-7xl">

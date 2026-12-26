@@ -1,4 +1,9 @@
-import type { AppSettings, ChimeType } from "../../types";
+import type {
+  AppSettings,
+  BreakGuardMode,
+  BreakGuardSensitivity,
+  ChimeType,
+} from "../../types";
 
 const STORAGE_KEY = "intervalis_settings_v1";
 
@@ -8,10 +13,22 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabledGlobal: true,
   chimeType: "soft",
   lastSelectedPresetId: null,
+  breakGuardMode: "strict",
+  breakGuardSensitivity: "normal",
 };
 
 function isValidChimeType(value: unknown): value is ChimeType {
   return value === "soft" || value === "bright" || value === "gentle";
+}
+
+function isValidBreakGuardMode(value: unknown): value is BreakGuardMode {
+  return value === "strict" || value === "warn" || value === "off";
+}
+
+function isValidBreakGuardSensitivity(
+  value: unknown,
+): value is BreakGuardSensitivity {
+  return value === "high" || value === "normal" || value === "low";
 }
 
 export function loadSettings(): AppSettings {
@@ -43,6 +60,14 @@ export function loadSettings(): AppSettings {
         Number.isInteger(parsed.lastSelectedPresetId)
           ? parsed.lastSelectedPresetId
           : null,
+      breakGuardMode: isValidBreakGuardMode(parsed.breakGuardMode)
+        ? parsed.breakGuardMode
+        : DEFAULT_SETTINGS.breakGuardMode,
+      breakGuardSensitivity: isValidBreakGuardSensitivity(
+        parsed.breakGuardSensitivity,
+      )
+        ? parsed.breakGuardSensitivity
+        : DEFAULT_SETTINGS.breakGuardSensitivity,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

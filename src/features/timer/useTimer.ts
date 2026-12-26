@@ -59,6 +59,8 @@ interface UseTimerOptions {
 export interface TimerController {
   mode: TimerMode;
   status: TimerStatus;
+  pausedByBreakGuard: boolean;
+  phaseSessionId: number;
   currentCycle: number;
   totalCycles: number;
   remainingMs: number;
@@ -70,6 +72,8 @@ export interface TimerController {
   start: () => void;
   pause: () => void;
   resume: () => void;
+  pauseByBreakGuard: () => void;
+  resumeFromBreakGuard: () => void;
   reset: () => void;
   skip: () => void;
   finishEarly: () => Promise<void>;
@@ -87,6 +91,8 @@ export function useTimer({
 
   const [mode, setMode] = useState<TimerMode>("work");
   const [status, setStatus] = useState<TimerStatus>("idle");
+  const [pausedByBreakGuard, setPausedByBreakGuard] = useState<boolean>(false);
+  const [phaseSessionId, setPhaseSessionId] = useState<number>(0);
   const [currentCycle, setCurrentCycle] = useState<number>(1);
   const [plannedSeconds, setPlannedSeconds] = useState<number>(initialDurationSec);
   const [remainingMs, setRemainingMs] = useState<number>(initialDurationSec * 1000);
@@ -104,6 +110,8 @@ export function useTimer({
   const settingsRef = useRef<AppSettings>(settings);
   const modeRef = useRef<TimerMode>(mode);
   const statusRef = useRef<TimerStatus>(status);
+  const pausedByBreakGuardRef = useRef<boolean>(pausedByBreakGuard);
+  const remainingMsRef = useRef<number>(remainingMs);
   const cycleRef = useRef<number>(currentCycle);
   const plannedSecondsRef = useRef<number>(plannedSeconds);
   const categoryTagRef = useRef<string>(categoryTag);
@@ -113,6 +121,8 @@ export function useTimer({
   settingsRef.current = settings;
   modeRef.current = mode;
   statusRef.current = status;
+  pausedByBreakGuardRef.current = pausedByBreakGuard;
+  remainingMsRef.current = remainingMs;
   cycleRef.current = currentCycle;
   plannedSecondsRef.current = plannedSeconds;
   categoryTagRef.current = categoryTag;
@@ -144,11 +154,16 @@ export function useTimer({
     if (isPresetChanged) {
       clearRunRefs();
       const nextPlanned = getPhaseDurationMinutes(activePreset, "work") * 60;
+      const nextRemainingMs = nextPlanned * 1000;
+      pausedByBreakGuardRef.current = false;
+      remainingMsRef.current = nextRemainingMs;
       setMode("work");
       setStatus("idle");
+      setPausedByBreakGuard(false);
+      setPhaseSessionId((id) => id + 1);
       setCurrentCycle(1);
       setPlannedSeconds(nextPlanned);
-      setRemainingMs(nextPlanned * 1000);
+      setRemainingMs(nextRemainingMs);
       return;
     }
 
@@ -156,9 +171,11 @@ export function useTimer({
     if (statusRef.current === "idle") {
       const clampedCycle = Math.min(cycleRef.current, Math.max(1, activePreset.cycles));
       const nextPlanned = getPhaseDurationMinutes(activePreset, modeRef.current) * 60;
+      const nextRemainingMs = nextPlanned * 1000;
+      remainingMsRef.current = nextRemainingMs;
       setCurrentCycle(clampedCycle);
       setPlannedSeconds(nextPlanned);
-      setRemainingMs(nextPlanned * 1000);
+      setRemainingMs(nextRemainingMs);
     }
   }, [activePreset, clearRunRefs]);
 
@@ -229,19 +246,25 @@ export function useTimer({
       setMode(next.mode);
       setCurrentCycle(next.cycle);
       setPlannedSeconds(nextDurationSec);
+      pausedByBreakGuardRef.current = false;
+      setPausedByBreakGuard(false);
+      setPhaseSessionId((id) => id + 1);
+
+      const nextDurationMs = nextDurationSec * 1000;
+      remainingMsRef.current = nextDurationMs;
 
       if (Boolean(preset.auto_start)) {
         const now = Date.now();
         accumulatedActiveMsRef.current = 0;
         lastRunStartRef.current = now;
-        targetEndRef.current = now + nextDurationSec * 1000;
+        targetEndRef.current = now + nextDurationMs;
         sessionStartedAtRef.current = formatLocalSqlDateTime(new Date(now));
-        setRemainingMs(nextDurationSec * 1000);
+        setRemainingMs(nextDurationMs);
         setElapsedActiveSeconds(0);
         setStatus("running");
       } else {
         clearRunRefs();
-        setRemainingMs(nextDurationSec * 1000);
+        setRemainingMs(nextDurationMs);
         setStatus("idle");
       }
     } finally {
@@ -257,6 +280,7 @@ export function useTimer({
       if (targetEndRef.current === null) return;
       const now = Date.now();
       const nextRemaining = Math.max(0, targetEndRef.current - now);
+      remainingMsRef.current = nextRemaining;
       setRemainingMs(nextRemaining);
       setElapsedActiveSeconds(Math.floor(getCurrentActiveMs() / 1000));
 
@@ -290,13 +314,19 @@ export function useTimer({
     lastRunStartRef.current = now;
     targetEndRef.current = now + durationMs;
     sessionStartedAtRef.current = formatLocalSqlDateTime(new Date(now));
+    pausedByBreakGuardRef.current = false;
+    remainingMsRef.current = durationMs;
+    statusRef.current = "running";
+    setPausedByBreakGuard(false);
     setRemainingMs(durationMs);
     setElapsedActiveSeconds(0);
     setStatus("running");
   }, []);
 
-  const pause = useCallback(() => {
+  const pauseInternal = useCallback((byBreakGuard: boolean) => {
     if (statusRef.current !== "running" || targetEndRef.current === null) return;
+    if (byBreakGuard && modeRef.current === "work") return;
+
     const now = Date.now();
     const nextRemaining = Math.max(0, targetEndRef.current - now);
 
@@ -305,20 +335,46 @@ export function useTimer({
       lastRunStartRef.current = null;
     }
     targetEndRef.current = null;
+    remainingMsRef.current = nextRemaining;
+    pausedByBreakGuardRef.current = byBreakGuard;
+    statusRef.current = "paused";
     setRemainingMs(nextRemaining);
     setElapsedActiveSeconds(Math.floor(accumulatedActiveMsRef.current / 1000));
+    setPausedByBreakGuard(byBreakGuard);
     setStatus("paused");
   }, []);
 
-  const resume = useCallback(() => {
+  const pause = useCallback(() => {
+    pauseInternal(false);
+  }, [pauseInternal]);
+
+  const pauseByBreakGuard = useCallback(() => {
+    pauseInternal(true);
+  }, [pauseInternal]);
+
+  const resumeInternal = useCallback((fromBreakGuard: boolean) => {
     if (statusRef.current !== "paused") return;
-    unlockAudioContext();
+    if (fromBreakGuard && !pausedByBreakGuardRef.current) return;
+    if (!fromBreakGuard) {
+      unlockAudioContext();
+    }
 
     const now = Date.now();
     lastRunStartRef.current = now;
-    targetEndRef.current = now + remainingMs;
+    targetEndRef.current = now + remainingMsRef.current;
+    pausedByBreakGuardRef.current = false;
+    statusRef.current = "running";
+    setPausedByBreakGuard(false);
     setStatus("running");
-  }, [remainingMs]);
+  }, []);
+
+  const resume = useCallback(() => {
+    resumeInternal(false);
+  }, [resumeInternal]);
+
+  const resumeFromBreakGuard = useCallback(() => {
+    resumeInternal(true);
+  }, [resumeInternal]);
 
   const reset = useCallback(() => {
     const preset = activePresetRef.current;
@@ -326,8 +382,14 @@ export function useTimer({
     const durationSec = preset
       ? getPhaseDurationMinutes(preset, modeRef.current) * 60
       : plannedSecondsRef.current;
+    const durationMs = durationSec * 1000;
+    pausedByBreakGuardRef.current = false;
+    remainingMsRef.current = durationMs;
+    statusRef.current = "idle";
     setPlannedSeconds(durationSec);
-    setRemainingMs(durationSec * 1000);
+    setRemainingMs(durationMs);
+    setPausedByBreakGuard(false);
+    setPhaseSessionId((id) => id + 1);
     setStatus("idle");
   }, [clearRunRefs]);
 
@@ -337,10 +399,16 @@ export function useTimer({
     clearRunRefs();
     const next = getNextPhase(modeRef.current, cycleRef.current, preset.cycles);
     const nextDurationSec = getPhaseDurationMinutes(preset, next.mode) * 60;
+    const nextDurationMs = nextDurationSec * 1000;
+    pausedByBreakGuardRef.current = false;
+    remainingMsRef.current = nextDurationMs;
+    statusRef.current = "idle";
     setMode(next.mode);
     setCurrentCycle(next.cycle);
     setPlannedSeconds(nextDurationSec);
-    setRemainingMs(nextDurationSec * 1000);
+    setRemainingMs(nextDurationMs);
+    setPausedByBreakGuard(false);
+    setPhaseSessionId((id) => id + 1);
     setStatus("idle");
   }, [clearRunRefs]);
 
@@ -354,10 +422,16 @@ export function useTimer({
     clearRunRefs();
     const next = getNextPhase(modeRef.current, cycleRef.current, preset.cycles);
     const nextDurationSec = getPhaseDurationMinutes(preset, next.mode) * 60;
+    const nextDurationMs = nextDurationSec * 1000;
+    pausedByBreakGuardRef.current = false;
+    remainingMsRef.current = nextDurationMs;
+    statusRef.current = "idle";
     setMode(next.mode);
     setCurrentCycle(next.cycle);
     setPlannedSeconds(nextDurationSec);
-    setRemainingMs(nextDurationSec * 1000);
+    setRemainingMs(nextDurationMs);
+    setPausedByBreakGuard(false);
+    setPhaseSessionId((id) => id + 1);
     setStatus("idle");
   }, [clearRunRefs, getCurrentActiveMs, recordSession]);
 
@@ -367,9 +441,15 @@ export function useTimer({
       if (!preset) return;
       clearRunRefs();
       const nextDurationSec = getPhaseDurationMinutes(preset, nextMode) * 60;
+      const nextDurationMs = nextDurationSec * 1000;
+      pausedByBreakGuardRef.current = false;
+      remainingMsRef.current = nextDurationMs;
+      statusRef.current = "idle";
       setMode(nextMode);
       setPlannedSeconds(nextDurationSec);
-      setRemainingMs(nextDurationSec * 1000);
+      setRemainingMs(nextDurationMs);
+      setPausedByBreakGuard(false);
+      setPhaseSessionId((id) => id + 1);
       setStatus("idle");
     },
     [clearRunRefs],
@@ -381,6 +461,8 @@ export function useTimer({
   return {
     mode,
     status,
+    pausedByBreakGuard,
+    phaseSessionId,
     currentCycle,
     totalCycles: activePreset?.cycles ?? 4,
     remainingMs,
@@ -392,6 +474,8 @@ export function useTimer({
     start,
     pause,
     resume,
+    pauseByBreakGuard,
+    resumeFromBreakGuard,
     reset,
     skip,
     finishEarly,

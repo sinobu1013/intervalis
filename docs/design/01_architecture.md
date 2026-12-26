@@ -1,6 +1,6 @@
 # 01. システム構成・アーキテクチャ設計書
 
-対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP + Step 2A 最前面ミニモード)  
+対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP + 最前面ミニモード + 休憩無視検知システム)  
 識別子: `com.intervalis.app`
 
 ---
@@ -26,8 +26,9 @@ flowchart TB
 
         subgraph HOOK["Hook / Domain Layer"]
             UseTimer["useTimer.ts (タイムスタンプ差分タイマー)"]
+            UseBreakGuard["useBreakGuard.ts (休憩無視検知・誤検知防止)"]
             UseWindowMode["useWindowMode.ts (ウィンドウモード・位置制御)"]
-            Sound["sound.ts (Web Audio チャイム合成)"]
+            Sound["sound.ts (Web Audio チャイム・警告音合成)"]
             Notif["notification.ts (通知ラッパー)"]
             SettingsStore["settingsStorage.ts (設定永続化)"]
             DateTime["datetime.ts (ローカル日時変換)"]
@@ -42,7 +43,7 @@ flowchart TB
 
     subgraph TAURI["Tauri v2 Runtime (Rust / src-tauri)"]
         MainRs["src/main.rs (Windows Subsystem Entry)"]
-        LibRs["src/lib.rs (tauri::Builder プラグイン登録)"]
+        LibRs["src/lib.rs (プラグイン登録 + get_idle_time_ms コマンド)"]
         Cap["capabilities/default.json (権限ゲート)"]
         WinAPI["Tauri Core Window API (Always on Top / Size / Drag)"]
         SqlPlugin["tauri-plugin-sql (sqlite feature / sqlx-sqlite)"]
@@ -53,6 +54,7 @@ flowchart TB
         SQLiteFile["SQLite DB File (%APPDATA%/com.intervalis.app/intervalis.db)"]
         WinToast["Windows Toast Notification (WinRT)"]
         WinWM["Windows Window Manager (Win32 / DPI / Monitors)"]
+        WinIdle["Win32 GetLastInputInfo / GetTickCount (windows-sys / フック不使用)"]
         WebAudio["WebView2 Web Audio API (AudioContext)"]
         LocalStorage["WebView2 localStorage (intervalis_settings_v1 / intervalis_mini_position_v1)"]
     end
@@ -63,6 +65,7 @@ flowchart TB
     App --> SettingsView
     App --> PresetModal
     App --> UseTimer
+    App --> UseBreakGuard
     App --> UseWindowMode
     App --> SettingsStore
     App --> PresetRepo
@@ -78,6 +81,9 @@ flowchart TB
     UseTimer --> Notif
     UseTimer --> SessionRepo
     UseTimer --> DateTime
+    UseBreakGuard --> UseTimer
+    UseBreakGuard --> Sound
+    UseBreakGuard --> Notif
     UseWindowMode --> LocalStorage
 
     PresetRepo --> Conn
@@ -87,9 +93,11 @@ flowchart TB
     Conn -->|"Tauri IPC"| Cap
     Notif -->|"Tauri IPC"| Cap
     UseWindowMode -->|"Tauri IPC"| Cap
+    UseBreakGuard -->|"Tauri IPC (invoke)"| LibRs
     MainRs --> LibRs
     LibRs --> SqlPlugin
     LibRs --> NotifPlugin
+    LibRs --> WinIdle
     Cap --> WinAPI
     Cap --> SqlPlugin
     Cap --> NotifPlugin
@@ -139,6 +147,7 @@ flowchart TB
 | `tauri-plugin-notification` | `2` | `2.8.1` | なし | Windows WinRT トースト通知（内部で `tauri-winrt-notification` を利用） |
 | `serde` | `1` | `1.0.230` | `["derive"]` | Tauri 設定・シリアライズ基盤 |
 | `serde_json` | `1` | `1.0.157` | なし | JSON シリアライズ基盤 |
+| `windows-sys`（Windows 専用） | `0.61` | `0.61.2` | `["Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation"]` | `GetLastInputInfo`・`GetTickCount` による OS 入力アイドル時間（ms）取得（フック不使用） |
 
 ### 2.4 コンパイラ・ビルド設定の要点
 - **TypeScript (`tsconfig.json`)**: `target: "ES2020"`, `module: "ESNext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true`, `noEmit: true`
@@ -166,26 +175,27 @@ flowchart TB
 | `src/main.tsx` | エントリ | `React.StrictMode` で `<App />` を `#root` にマウント、`index.css` 読み込み |
 | `src/index.css` | スタイル | `@import "tailwindcss";`、`color-scheme: dark`、日本語対応フォントスタック、`.tabular-nums`、ダークスクロールバー定義 |
 | `src/vite-env.d.ts` | 型参照 | `/// <reference types="vite/client" />` |
-| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、通常↔ミニモード切替（`useWindowMode`・`Ctrl+Shift+M`・ヘッダーボタン）、初期 DB 読み込みと前回プリセット復元、`useTimer` のリフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
-| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `AppTab`, `WindowMode`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
+| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、通常↔ミニモード切替（`useWindowMode`・`Ctrl+Shift+M`・ヘッダーボタン）、初期 DB 読み込みと前回プリセット復元、`useTimer`・`useBreakGuard` のリフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
+| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `BreakGuardMode`, `BreakGuardSensitivity`, `AppTab`, `WindowMode`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
 | `src/lib/datetime.ts` | ユーティリティ | `formatLocalSqlDateTime`, `getLocalDateString`, `getLocalDateRangeForToday`, `formatTimeHHMM`, `formatDateMMDD`, `formatDurationJa`, `formatSummaryDurationJa`, `formatCountdown` |
 | `src/lib/db/connection.ts` | Repository 基盤 | `getDb()` シングルトン初期化（`sqlite:intervalis.db` 接続、`PRAGMA foreign_keys = ON`、`presets`/`sessions` テーブル作成、`idx_sessions_started_at` 作成、初期プリセット2件シード） |
 | `src/lib/db/presetRepository.ts` | Repository | `presets` テーブルの CRUD：`getAllPresets`, `getPresetById`, `createPreset`, `updatePreset`, `deletePreset` |
 | `src/lib/db/sessionRepository.ts` | Repository | `sessions` テーブルの CRUD・集計：`createSession`, `getSessionsByDateRange`, `getTodaySessions`, `getRecentSessions`, `getTodaySummary`, `deleteSession` |
 | `src/lib/db/index.ts` | Repository バレル | `connection.ts`, `presetRepository.ts`, `sessionRepository.ts` の全公開関数を再エクスポート |
-| `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、フェーズ/サイクル遷移（`getPhaseDurationMinutes`, `getNextPhase`, `getModeLabel`）、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
+| `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、手動一時停止と自動一時停止（`pausedByBreakGuard`）の分離、フェーズ境界ID（`phaseSessionId`）、フェーズ/サイクル遷移、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
+| `src/features/timer/useBreakGuard.ts` | Hook / ドメイン | 休憩無視検知システム（1秒ポーリング、10秒猶予期間、リーキーバケットスコア制、厳格モード自動停止＆5秒無操作自動再開、警告モード30秒クールダウン、休憩単位スヌーズ＆次休憩自動復帰） |
 | `src/features/timer/useWindowMode.ts` | Hook / ドメイン | Tauri v2 ウィンドウモード切替（通常↔最前面ミニ 290×76px）、最大化状態の解除/復元、フレーム非表示・サイズ/最小サイズ制御、`localStorage` (`intervalis_mini_position_v1`) へのミニ位置記憶とマルチモニター安全範囲検証、起動・リロード時の通常モード安全復旧 |
-| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
-| `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム合成（`unlockAudioContext`, `playChime`、3音色 `soft`/`bright`/`gentle`・音量制御） |
-| `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`） |
-| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
+| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、休憩無視警告／自動停止時の警告カラー切替・`休憩中・停止` 表示・コンパクトスヌーズボタン、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
+| `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム・控えめな休憩警告音合成（`unlockAudioContext`, `playChime`、3音色 `soft`/`bright`/`gentle`・`break_guard_alert`・音量制御） |
+| `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`, `notifyBreakGuard`） |
+| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、休憩無視検知バナー（自動停止・警告・スヌーズ状態）、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
 | `src/features/presets/PresetBar.tsx` | UI (プリセット) | プリセット一覧のワンクリック切替チップ、自動開始/音アイコン、編集ボタン、`+ 新規プリセット` ボタン |
 | `src/features/presets/PresetModal.tsx` | UI (モーダル) | プリセットの新規作成・編集・2段階確認付き削除モーダル、入力バリデーション、`Escape` キー閉じる制御 |
 | `src/features/history/HistoryView.tsx` | UI (履歴・分析) | `TodaySummaryCards`・Step 3 ウィジェット差し込みスロット・`本日`/`最近の履歴` 切替・`SessionList` の統合画面 |
 | `src/features/history/TodaySummaryCards.tsx` | UI (集計カード) | 本日の合計作業時間・完了した作業セッション数・本日の合計休憩時間の3枚カード表示 |
 | `src/features/history/SessionList.tsx` | UI (一覧) | セッション行のリスト表示（モードバッジ・プリセット名スナップショット・`#タグ`・時間帯・実績時間・完了/途中終了バッジ・個別削除ボタン・空状態表示） |
 | `src/features/settings/settingsStorage.ts` | ドメイン (設定) | `localStorage`（キー `intervalis_settings_v1`）への安全な読み書き：`DEFAULT_SETTINGS`, `loadSettings`, `saveSettings`, `saveLastPresetId` |
-| `src/features/settings/SettingsView.tsx` | UI (設定) | サウンド設定（有効/無効・音量・3音色・テスト再生）、Windows トースト通知設定（有効/無効・テスト送信）、DB/バージョン情報カード |
+| `src/features/settings/SettingsView.tsx` | UI (設定) | サウンド設定（有効/無効・音量・3音色・テスト再生）、Windows トースト通知設定（有効/無効・テスト送信）、休憩無視検知設定（動作モード・検知感度）、DB/バージョン情報カード |
 
 ### 3.3 バックエンドソース・設定（`src-tauri/`）
 
@@ -196,7 +206,7 @@ flowchart TB
 | `src-tauri/tauri.conf.json` | Tauri 設定 | アプリ名・Identifier・ウィンドウサイズ・ビルドコマンド・バンドルアイコン定義 |
 | `src-tauri/capabilities/default.json` | 権限設定 | メインウィンドウ（`"main"`）に付与する Tauri v2 プラグイン権限一覧 |
 | `src-tauri/src/main.rs` | Rust バイナリ入口 | リリース時コンソール非表示属性設定、`intervalis_lib::run()` 呼び出し |
-| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `tauri::Builder::default()` に SQL・Notification プラグインを登録してアプリを起動 |
+| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `tauri::Builder::default()` に SQL・Notification プラグインと `get_idle_time_ms` コマンド（Win32 `GetLastInputInfo` + `GetTickCount().wrapping_sub`、非 Windows フォールバック付き）を登録してアプリを起動 |
 | `src-tauri/icons/*` | アセット | Windows（`.ico` / StoreLogo / SquareLogo）・macOS（`.icns`）・PNG アプリアイコン群 |
 
 ---
@@ -222,10 +232,13 @@ flowchart TB
 | `app.security.csp` | `null` | CSP 制限なし（標準設定） |
 | `bundle.active` / `targets` | `true` / `"all"` | バンドル生成有効・対象プラットフォームの全ターゲット |
 
-### 4.2 `src-tauri/src/lib.rs` のプラグイン登録
+### 4.2 `src-tauri/src/lib.rs` のプラグイン・コマンド登録
 - `.plugin(tauri_plugin_sql::Builder::default().build())`: SQLite プラグインを登録（`Cargo.toml` で `features = ["sqlite"]` を有効化）。
 - `.plugin(tauri_plugin_notification::init())`: OS ネイティブ通知プラグインを登録。
-- Step 1 時点では独自の `#[tauri::command]` は定義しておらず、すべてのバックエンド処理は公式プラグイン経由で実行されます。
+- `.invoke_handler(tauri::generate_handler![get_idle_time_ms])`: Windows の入力アイドル時間（ミリ秒）を返す独自コマンド `get_idle_time_ms() -> Result<u64, String>` を登録。
+  - Windows 環境では `#[cfg(target_os = "windows")]` ガード下で `windows-sys` の `GetLastInputInfo` と `GetTickCount()` のみを呼び出し、`now.wrapping_sub(last_input.dwTime) as u64` で 49.7 日稼働時の `u32` オーバーフローにも安全に対応。
+  - キーボードフック（`SetWindowsHookEx` 等）やキー種別・ウィンドウ情報の取得は一切行わない。
+  - 非 Windows 環境ではコンパイルが通る `Err(...)` フォールバックを返却する。
 
 ### 4.3 `src-tauri/capabilities/default.json` の権限一覧
 対象ウィンドウ: `windows: ["main"]` / 識別子: `"default"`
@@ -269,9 +282,14 @@ flowchart TB
 - **DB クエリ拡張箇所**: `src/lib/db/sessionRepository.ts` に既存の `getSessionsByDateRange(startLocal, endLocal)` と `sessions(started_at)` のインデックス `idx_sessions_started_at` が用意されています。日別/週別集計・タグ別集計・継続ヒートマップ用のクエリ関数を `sessionRepository.ts` に追加し、`src/lib/db/index.ts` から再エクスポートするだけで各ウィジェットから独立呼び出しできます。
 - **予約済みデータカラム**: `sessions` テーブルには `category_tag`（タイマー画面から既に任意入力・保存可能）と `memo`（現在空文字 `""` を保存、将来的に振り返りメモ入力 UI を追加可能）を確保済みです。
 
-### 5.2 Step 2: 最前面ミニモード（実装済み: Step 2A）・システムトレイ常駐（今後: Step 2B）
-- **Step 2A（実装済み）**: `src/features/timer/useWindowMode.ts` と `src/features/timer/MiniTimerView.tsx` により、最前面ミニモード（Always on Top / 290×76px / フレームレスドラッグ / マルチモニター安全位置復元 / `Ctrl+Shift+M`）を実装済み。`useTimer` を `App.tsx` ルートに維持したまま表示コンポーネントのみを切り替える構成としている。
-- **Step 2B（今後の拡張予定）**: システムトレイ常駐を追加する場合は、`src-tauri/Cargo.toml` の `tauri` 依存に `tray-icon` feature を追加し、`src-tauri/src/lib.rs` の `tauri::Builder` に `.setup(|app| { ... })` を追加してトレイアイコン・メニューを登録する。
+### 5.2 Step 2: 最前面ミニモード・休憩無視検知（実装済み）・システムトレイ常駐（今後）
+- **最前面ミニモード（実装済み）**: `src/features/timer/useWindowMode.ts` と `src/features/timer/MiniTimerView.tsx` により、最前面ミニモード（Always on Top / 290×76px / フレームレスドラッグ / マルチモニター安全位置復元 / `Ctrl+Shift+M`）を実装済み。`useTimer` を `App.tsx` ルートに維持したまま表示コンポーネントのみを切り替える構成としている。
+- **休憩無視検知システム（実装済み）**: `src-tauri/src/lib.rs` の `get_idle_time_ms` と `src/features/timer/useBreakGuard.ts` により、休憩中の PC 操作継続を誤検知防止アルゴリズムで検知し、厳格モード（自動一時停止＆5秒無操作自動再開）／警告のみモード（30秒クールダウン）を提供する。
+- **システムトレイ常駐（今後の拡張予定）**: システムトレイ常駐を追加する場合は、`src-tauri/Cargo.toml` の `tauri` 依存に `tray-icon` feature を追加し、`src-tauri/src/lib.rs` の `tauri::Builder` に `.setup(|app| { ... })` を追加してトレイアイコン・メニューを登録する。
+- **休憩無視検知の今後の拡張バックログ**:
+  - オンライン会議・画面共有中のおやすみスイッチ
+  - 排他フルスクリーン（ゲーム等）対応
+  - アプリ別ホワイトリスト
 
 ### 5.3 将来のスキーマ変更（マイグレーション）
 - 現在は `src/lib/db/connection.ts` にて `CREATE TABLE IF NOT EXISTS` による起動時自動初期化を行っています。

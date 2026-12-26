@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { Bell, Database, Volume2 } from "lucide-react";
-import type { AppSettings, ChimeType } from "../../types";
+import { Bell, Database, ShieldAlert, Volume2 } from "lucide-react";
+import type {
+  AppSettings,
+  BreakGuardMode,
+  BreakGuardSensitivity,
+  ChimeType,
+} from "../../types";
 import { sendDesktopNotification } from "../timer/notification";
 import { playChime, unlockAudioContext } from "../timer/sound";
 
@@ -13,6 +18,38 @@ const CHIME_OPTIONS: Array<{ value: ChimeType; label: string; desc: string }> = 
   { value: "soft", label: "ソフト", desc: "落ち着いた和音チャイム" },
   { value: "bright", label: "クリア", desc: "明瞭で爽やかなベル音" },
   { value: "gentle", label: "ジェントル", desc: "低めで穏やかな余韻" },
+];
+
+const BREAK_GUARD_MODE_OPTIONS: Array<{
+  value: BreakGuardMode;
+  label: string;
+  desc: string;
+}> = [
+  {
+    value: "strict",
+    label: "厳格モード（推奨）",
+    desc: "PC操作検知で休憩タイマーを自動一時停止。5秒無操作で自動再開",
+  },
+  {
+    value: "warn",
+    label: "警告のみ",
+    desc: "タイマーは止めず、通知・警告音・バナーでリマインド（30秒間隔）",
+  },
+  {
+    value: "off",
+    label: "無効",
+    desc: "休憩中のPC操作を監視しない",
+  },
+];
+
+const BREAK_GUARD_SENSITIVITY_OPTIONS: Array<{
+  value: BreakGuardSensitivity;
+  label: string;
+  desc: string;
+}> = [
+  { value: "high", label: "高感度", desc: "連続操作 約6秒で検知" },
+  { value: "normal", label: "標準", desc: "連続操作 約10秒で検知（デフォルト）" },
+  { value: "low", label: "低感度", desc: "連続操作 約16秒で検知" },
 ];
 
 export function SettingsView({
@@ -172,6 +209,83 @@ export function SettingsView({
             {notifFeedback && (
               <span className="text-xs text-slate-400">{notifFeedback}</span>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* Break Guard Settings */}
+      <section className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-6">
+        <div className="mb-3 flex items-center gap-2.5">
+          <ShieldAlert className="h-5 w-5 text-amber-400" />
+          <h2 className="text-base font-semibold text-slate-100">
+            休憩無視検知（PC操作ガード）
+          </h2>
+        </div>
+
+        <p className="mb-5 text-xs leading-relaxed text-slate-400">
+          休憩フェーズ中にPC操作が続いた場合、警告または休憩タイマーの自動一時停止でお知らせします。最後の入力からの経過時間のみをメモリ上で判定し、キー内容やアプリ名の記録は一切行いません。
+        </p>
+
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-slate-400">動作モード</div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {BREAK_GUARD_MODE_OPTIONS.map((option) => {
+                const selected = settings.breakGuardMode === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() =>
+                      onUpdateSettings({ breakGuardMode: option.value })
+                    }
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      selected
+                        ? "border-amber-500/70 bg-amber-500/15 text-amber-100"
+                        : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700"
+                    }`}
+                  >
+                    <div className="text-sm font-medium">{option.label}</div>
+                    <div className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                      {option.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-slate-400">検知感度</div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {BREAK_GUARD_SENSITIVITY_OPTIONS.map((option) => {
+                const selected = settings.breakGuardSensitivity === option.value;
+                const disabled = settings.breakGuardMode === "off";
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      onUpdateSettings({ breakGuardSensitivity: option.value })
+                    }
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      selected
+                        ? "border-amber-500/70 bg-amber-500/15 text-amber-100"
+                        : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700"
+                    }`}
+                  >
+                    <div className="text-sm font-medium">{option.label}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">
+                      {option.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              ※ 誤検知防止のため、休憩開始から最初の10秒間は猶予期間として検知を行いません。
+            </p>
           </div>
         </div>
       </section>

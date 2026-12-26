@@ -1,6 +1,9 @@
 import type { ChimeType } from "../../types";
 
-type ChimeKind = "work_complete" | "break_complete";
+export type ChimeKind =
+  | "work_complete"
+  | "break_complete"
+  | "break_guard_alert";
 
 interface NoteSpec {
   frequency: number;
@@ -40,6 +43,13 @@ export function unlockAudioContext(): void {
 }
 
 function getNotes(kind: ChimeKind, chimeType: ChimeType): NoteSpec[] {
+  if (kind === "break_guard_alert") {
+    return [
+      { frequency: 440.0, startOffset: 0, duration: 0.22, gainScale: 0.55 }, // A4
+      { frequency: 349.23, startOffset: 0.16, duration: 0.32, gainScale: 0.5 }, // F4
+    ];
+  }
+
   if (chimeType === "bright") {
     return kind === "work_complete"
       ? [
@@ -104,9 +114,12 @@ export function playChime(
     const stop = start + note.duration;
     const peak = masterPeak * (note.gainScale ?? 1);
 
-    // Primary sine oscillator
+    // Primary sine oscillator (break guard alert always uses soft sine)
     const osc = ctx.createOscillator();
-    osc.type = options.chimeType === "bright" ? "triangle" : "sine";
+    osc.type =
+      kind !== "break_guard_alert" && options.chimeType === "bright"
+        ? "triangle"
+        : "sine";
     osc.frequency.setValueAtTime(note.frequency, start);
 
     // Subtle soft harmonic overtone for bell-like warmth

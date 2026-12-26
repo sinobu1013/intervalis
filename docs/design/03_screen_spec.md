@@ -112,7 +112,8 @@ flowchart LR
 | モード切替ピル (`作業` / `短休憩` / `長休憩`) | `timer.mode` | 選択中モードを対応テーマ色で強調 |
 | サイクルドット＆テキスト | `timer.currentCycle`, `timer.totalCycles` | `totalCycles` 個のドットを描画し、`cycleNum <= currentCycle` をテーマ色で点灯。横に `サイクル {currentCycle} / {totalCycles}` を表示 |
 | 円形 SVG プログレスリング | `timer.progress` (`0..1`) | `viewBox="0 0 276 276"`, `r=122`, `strokeWidth=7`。`strokeDashoffset = 2 * Math.PI * 122 * (1 - progress)` |
-| ステータスラベル | `timer.status`, `timer.mode` | `running`: `集中中` / `短休憩中` / `長休憩中`、`paused`: `一時停止中`、`idle`: `待機中` |
+| ステータスラベル | `timer.status`, `timer.mode`, `breakGuard.isAutoPaused` | 自動一時停止中: `操作検知・一時停止中`（`text-amber-300`）、`running`: `集中中` / `短休憩中` / `長休憩中`、`paused`: `一時停止中`、`idle`: `待機中` |
+| 休憩無視検知バナー | `breakGuard.isAutoPaused`, `breakGuard.isWarning`, `breakGuard.isSnoozed` | 厳格モード自動停止中: アンバー／レッド系バナー（「休憩中のPC操作を検知して一時停止しています。手を止めて5秒待つと自動で再開します」＋「今回の休憩だけ検知を一時解除」ボタン）。警告モード検知中: アンバー系バナー（「休憩時間です！手を止めてリフレッシュしましょう」＋「今回の休憩だけ検知を一時解除」ボタン）。スヌーズ中: 今回の休憩は検知を一時解除中である旨を表示。自動停止中はカード枠線・グロー・円形リングもアンバー系へ切替 |
 | カウントダウン時刻 | `formatCountdown(timer.remainingMs)` | `text-6xl sm:text-7xl font-semibold tabular-nums`（60分以上は `H:MM:SS`、未満は `MM:SS`） |
 | アクティブプリセット名バッジ | `activePreset.name` | `activePreset !== null` のとき表示（最大幅 `190px` 省略表示） |
 | カテゴリタグ入力欄 | `timer.categoryTag` | プレースホルダ `タグ（任意：開発・学習など）`、`maxLength={24}` |
@@ -134,7 +135,8 @@ flowchart LR
 | `スキップ` ボタンクリック | なし | `timer.skip()`（記録保存なしで次フェーズの `idle` へ移行） |
 | `途中終了して記録` ボタンクリック | `status !== "idle"` かつ経過 1 秒以上 | `timer.finishEarly()`（`status: "aborted"` で SQLite に保存→履歴再読込→次フェーズ `idle` へ移行） |
 | `Space` キー押下 | `!e.repeat` かつフォーカス対象が `INPUT` / `TEXTAREA` / `BUTTON` / `isContentEditable` 以外 | `e.preventDefault()` のうえ、`idle`→`start()`、`running`→`pause()`、`paused`→`resume()` |
-| `履歴をすべて見る` クリック | なし | `setActiveTab("history")` |
+| 履歴をすべて見る クリック | なし | `setActiveTab("history")` |
+| `今回の休憩だけ検知を一時解除` クリック | `breakGuard.isAutoPaused \|\| breakGuard.isWarning` | `breakGuard.snoozeCurrentBreak()`：現在の休憩フェーズ終了まで監視停止（自動一時停止中なら同時にカウントダウンを再開）。次休憩で自動復帰 |
 
 ---
 
@@ -224,6 +226,8 @@ flowchart LR
 | Windows トースト通知 | フェーズ終了時にデスクトップ通知を表示 | `settings.notificationsEnabled` | チェックボックス |
 | Windows トースト通知 | `テスト通知を送信` ボタン | 固定 | 常時表示 |
 | Windows トースト通知 | 通知テスト結果テキスト | `notifFeedback` | テスト実行後のみ表示（`送信中...` / `テスト通知を送信しました。` / `通知権限が許可されていないか、Tauri環境外で実行されています。`） |
+| 休憩無視検知（PC操作ガード） | 動作モード3択ボタン | `settings.breakGuardMode` | `strict`（厳格モード（推奨）・初期値）/ `warn`（警告のみ）/ `off`（無効）。プライバシー説明文を併記 |
+| 休憩無視検知（PC操作ガード） | 検知感度3択ボタン | `settings.breakGuardSensitivity` | `high`（高感度・約6秒）/ `normal`（標準・約10秒・初期値）/ `low`（低感度・約16秒）。`breakGuardMode === "off"` のときは `disabled`＋減光。10秒猶予期間の補足文を併記 |
 | データ保存先 | DB・バージョン情報 | 固定 | `sqlite:intervalis.db（アプリデータ領域）` / `Intervalis v0.1.0 (Step 1 MVP)` |
 
 #### ユーザー操作・イベント一覧
@@ -245,9 +249,10 @@ flowchart LR
 
 | 要素名 | 表示データ元 | 条件付き表示・スタイル |
 | --- | --- | --- |
-| 縦型カラーインジケータバー | `timer.mode` | 左端に `h-9 w-1 rounded-full` のフェーズ色バーを常時表示 |
-| フェーズドット・ラベル・状態 | `timer.mode`, `timer.status`, `timer.currentCycle`, `timer.totalCycles` | 実行中のみドットが `animate-pulse`。ラベルは `作業`/`短休憩`/`長休憩`。補足表示は `paused`: `一時停止`、`idle`: `待機`、`running`: `{currentCycle}/{totalCycles}` |
+| 縦型カラーインジケータバー | `timer.mode`, `breakGuard` | 左端に `h-9 w-1 rounded-full` のバーを表示。通常時はフェーズ色、休憩無視の自動停止中／警告中は `amber-400` へ切替（外枠・グロー・下端プログレスバーもアンバー／レッド系警告カラーへ切替） |
+| フェーズドット・ラベル・状態 | `timer.mode`, `timer.status`, `timer.currentCycle`, `timer.totalCycles`, `breakGuard` | 自動一時停止中: `rose-400` 点滅ドット＋`休憩中・停止`。警告中: `amber-400` 点滅ドット＋`休憩中・警告`。通常時: フェーズ色ドット＋`作業`/`短休憩`/`長休憩`＋`一時停止`/`待機`/`{currentCycle}/{totalCycles}` |
 | 残り時間 | `formatCountdown(timer.remainingMs)` | `text-[28px] font-semibold leading-none tabular-nums` で等幅表示 |
+| 検知一時解除ボタン (`ShieldOff`) | `breakGuard.isAutoPaused \|\| breakGuard.isWarning` | 警告／自動停止中のみ表示する `h-8 w-8` 非ドラッグボタン（`data-no-drag="true"`）。クリックで `breakGuard.snoozeCurrentBreak()` を実行 |
 | 再生 / 一時停止トグルボタン | `timer.status`, `hasActivePreset` | `running` 時は `Pause`（`slate-800`）、`idle`/`paused` 時は `Play`（フェーズ色 CTA）。`!hasActivePreset && status === "idle"` 時は `disabled` |
 | 通常モードへ戻るボタン (`Maximize2`) | `isTransitioning` | `isTransitioning === true` の間 `disabled` |
 | 下端極細プログレスバー | `timer.progress` (`0..1`) | 高さ `3px`、幅 `0%..100%` のフェーズ色バーをウィンドウ下端に常時表示 |

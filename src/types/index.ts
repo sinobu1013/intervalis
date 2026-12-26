@@ -6,6 +6,10 @@ export type SessionStatus = "completed" | "aborted";
 
 export type ChimeType = "soft" | "bright" | "gentle";
 
+export type BreakGuardMode = "strict" | "warn" | "off";
+
+export type BreakGuardSensitivity = "high" | "normal" | "low";
+
 export type AppTab = "timer" | "history" | "settings";
 
 export type WindowMode = "normal" | "mini";
@@ -75,4 +79,6 @@ export interface AppSettings {
   soundEnabledGlobal: boolean;
   chimeType: ChimeType;
   lastSelectedPresetId: number | null;
+  breakGuardMode: BreakGuardMode;
+  breakGuardSensitivity: BreakGuardSensitivity;
 }
