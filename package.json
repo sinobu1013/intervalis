@@ -8,7 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "docs:pdf": "node scripts/build-docs-pdf.mjs"
+    "docs:screenshots": "node scripts/capture-docs-screenshots.mjs",
+    "docs:pdf": "node scripts/build-docs-pdf.mjs",
+    "docs:all": "npm run docs:screenshots && npm run docs:pdf"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

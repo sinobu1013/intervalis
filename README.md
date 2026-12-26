@@ -5,7 +5,7 @@
 勉強やアプリ開発の集中サイクルを管理するための、軽量な Windows 向けインターバルタイマーです。  
 「迷わずすぐ開始できるプリセット管理」「バックグラウンドでもズレないカウントダウン」「確実な終了通知」「将来の可視化を見据えた自動記録」を 1 つのデスクトップアプリで実現します。
 
-![Intervalis タイマー画面](./docs/images/timer.jpg)
+![Intervalis タイマー画面](./docs/images/timer.png)
 
 ---
 
@@ -76,7 +76,9 @@ npm run tauri dev
 | `npm run tauri build` | 本番バイナリと Windows 向け NSIS インストーラーを生成（`src-tauri/target/release/bundle/nsis/` 配下に出力） |
 | `npm run dev` | Vite 開発サーバー単体の起動 |
 | `npm run preview` | ビルド済みフロントエンドの Vite プレビュー起動 |
+| `npm run docs:screenshots` | ヘッドレスブラウザ＋インメモリモックで `docs/images/` の最新 UI スクリーンショットを自動撮影（OS 録画権限・実 DB 不要） |
 | `npm run docs:pdf` | `docs/` 配下のドキュメントから閲覧用 PDF 2 本を兄弟フォルダ `../intervalis-pdf` へ出力（`-- --only=user` / `-- --only=design` で片方のみ再生成可） |
+| `npm run docs:all` | スクリーンショット自動撮影（`docs:screenshots`）と閲覧用 PDF 生成（`docs:pdf`）を一括実行 |
 
 ### 推奨 IDE セットアップ
 

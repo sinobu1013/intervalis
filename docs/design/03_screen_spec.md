@@ -100,7 +100,11 @@ flowchart LR
 
 ### 3.2 `TimerView`（`src/features/timer/TimerView.tsx`）
 
-![タイマー画面](../images/timer.jpg)
+![タイマー画面（通常待機中）](../images/timer.png)
+*TimerView（通常待機中：ヘッダーのミニモード切替ボタン・プリセットバー・本日の記録ストリップ）*
+
+![タイマー画面（休憩無視検知・自動一時停止中）](../images/timer_break_guard.png)
+*TimerView（休憩無視検知・厳格モード自動一時停止中：ライブカウントダウン進捗バー・解除／スキップ操作）*
 
 フェーズ別テーマ配色（`MODE_THEME`）:
 - `work`: Indigo（`indigo-400` / `indigo-500` / `indigo-600`）
@@ -148,6 +152,7 @@ flowchart LR
 ### 3.3 `PresetModal`（`src/features/presets/PresetModal.tsx`）
 
 ![新規プリセット作成モーダル](../images/preset_modal.png)
+*PresetModal（新規プリセット作成モード）*
 
 #### 表示項目一覧
 
@@ -190,6 +195,7 @@ flowchart LR
 ### 3.4 `HistoryView`（`HistoryView.tsx`, `TodaySummaryCards.tsx`, `SessionList.tsx`）
 
 ![履歴・分析画面](../images/history.png)
+*HistoryView（本日の集計カード・セッション履歴一覧）*
 
 #### 表示項目一覧
 
@@ -219,6 +225,7 @@ flowchart LR
 ### 3.5 `SettingsView`（`src/features/settings/SettingsView.tsx`）
 
 ![設定画面](../images/settings.png)
+*SettingsView（サウンド設定・Windows トースト通知・休憩無視検知・データ保存先）*
 
 #### 表示項目一覧
 
@@ -246,6 +253,9 @@ flowchart LR
 | `仕組みを詳しく見る` クリック | `breakGuardHelpOpen = true` として `BreakGuardHelpModal` を表示（`Escape`・背景クリック・`X` / `閉じる` ボタンで閉じる） |
 
 #### 3.5.1 `BreakGuardHelpModal`（`src/features/settings/BreakGuardHelpModal.tsx`）
+
+![休憩無視検知の仕組み解説モーダル](../images/break_guard_help_modal.png)
+*BreakGuardHelpModal（検知アルゴリズムとプライバシー保証の解説モーダル）*
 - スクロール可能な詳細解説モーダル（`max-w-2xl max-h-[86vh]`・固定ヘッダー＆フッター・外部数式ライブラリ不使用）。
 - 構成内容:
   1. なぜこの機能があるのか & プライバシー保証（フック不使用・`idle_ms` のみメモリ上判定・完全オフライン）
@@ -255,6 +265,12 @@ flowchart LR
 ---
 
 ### 3.6 `MiniTimerView`（`src/features/timer/MiniTimerView.tsx`）
+
+![最前面ミニモード（通常表示）](../images/mini_mode.png)
+*MiniTimerView（通常表示：290×76 論理サイズ・作業フェーズ実行中）*
+
+![最前面ミニモード（休憩無視検知・自動一時停止中）](../images/mini_mode_break_guard.png)
+*MiniTimerView（休憩無視検知・自動一時停止中：上端 2px 再開バー・カウントダウン・盾トグル）*
 
 - **ウィンドウ論理サイズ**: 幅 `290px` × 高さ `76px`（フレームレス `setDecorations(false)`、リサイズ不可 `setResizable(false)`、常時最前面 `setAlwaysOnTop(true)`）。
 - **フェーズ別テーマ配色（`MINI_MODE_THEME`）**: `TimerView` と統一（`work`: Indigo / `break`: Emerald / `long_break`: Violet）。

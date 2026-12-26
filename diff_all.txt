@@ -1,0 +1,1342 @@
+﻿diff --git a/README.md b/README.md
+index 33a2bb7..9c3b94f 100644
+--- a/README.md
++++ b/README.md
+@@ -5,7 +5,7 @@
+ 蜍牙ｼｷ繧・い繝励Μ髢狗匱縺ｮ髮・ｸｭ繧ｵ繧､繧ｯ繝ｫ繧堤ｮ｡逅・☆繧九◆繧√・縲∬ｻｽ驥上↑ Windows 蜷代￠繧､繝ｳ繧ｿ繝ｼ繝舌Ν繧ｿ繧､繝槭・縺ｧ縺吶・ 
+ 縲瑚ｿｷ繧上★縺吶＄髢句ｧ九〒縺阪ｋ繝励Μ繧ｻ繝・ヨ邂｡逅・阪後ヰ繝・け繧ｰ繝ｩ繧ｦ繝ｳ繝峨〒繧ゅぜ繝ｬ縺ｪ縺・き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ縲阪檎｢ｺ螳溘↑邨ゆｺ・夂衍縲阪悟ｰ・擂縺ｮ蜿ｯ隕門喧繧定ｦ区紺縺医◆閾ｪ蜍戊ｨ倬鹸縲阪ｒ 1 縺､縺ｮ繝・せ繧ｯ繝医ャ繝励い繝励Μ縺ｧ螳溽樟縺励∪縺吶・ 
+-![Intervalis 繧ｿ繧､繝槭・逕ｻ髱｢](./docs/images/timer.jpg)
++![Intervalis 繧ｿ繧､繝槭・逕ｻ髱｢](./docs/images/timer.png)
+ 
+ ---
+ 
+@@ -76,7 +76,9 @@ npm run tauri dev
+ | `npm run tauri build` | 譛ｬ逡ｪ繝舌う繝翫Μ縺ｨ Windows 蜷代￠ NSIS 繧､繝ｳ繧ｹ繝医・繝ｩ繝ｼ繧堤函謌撰ｼ・src-tauri/target/release/bundle/nsis/` 驟堺ｸ九↓蜃ｺ蜉幢ｼ・|
+ | `npm run dev` | Vite 髢狗匱繧ｵ繝ｼ繝舌・蜊倅ｽ薙・襍ｷ蜍・|
+ | `npm run preview` | 繝薙Ν繝画ｸ医∩繝輔Ο繝ｳ繝医お繝ｳ繝峨・ Vite 繝励Ξ繝薙Η繝ｼ襍ｷ蜍・|
++| `npm run docs:screenshots` | 繝倥ャ繝峨Ξ繧ｹ繝悶Λ繧ｦ繧ｶ・九う繝ｳ繝｡繝｢繝ｪ繝｢繝・け縺ｧ `docs/images/` 縺ｮ譛譁ｰ UI 繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ繧定・蜍墓聴蠖ｱ・・S 骭ｲ逕ｻ讓ｩ髯舌・螳・DB 荳崎ｦ・ｼ・|
+ | `npm run docs:pdf` | `docs/` 驟堺ｸ九・繝峨く繝･繝｡繝ｳ繝医°繧蛾夢隕ｧ逕ｨ PDF 2 譛ｬ繧貞・蠑溘ヵ繧ｩ繝ｫ繝 `../intervalis-pdf` 縺ｸ蜃ｺ蜉幢ｼ・-- --only=user` / `-- --only=design` 縺ｧ迚・婿縺ｮ縺ｿ蜀咲函謌仙庄・・|
++| `npm run docs:all` | 繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ閾ｪ蜍墓聴蠖ｱ・・docs:screenshots`・峨→髢ｲ隕ｧ逕ｨ PDF 逕滓・・・docs:pdf`・峨ｒ荳諡ｬ螳溯｡・|
+ 
+ ### 謗ｨ螂ｨ IDE 繧ｻ繝・ヨ繧｢繝・・
+ 
+diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
+index f8bcb2a..5d08eb9 100644
+--- a/docs/USER_GUIDE.md
++++ b/docs/USER_GUIDE.md
+@@ -44,8 +44,8 @@
+ 
+ ## 3. 蝓ｺ譛ｬ逧・↑菴ｿ縺・婿
+ 
+-![繧ｿ繧､繝槭・逕ｻ髱｢](./images/timer.jpg)
+-*繧ｿ繧､繝槭・逕ｻ髱｢縺ｮ蜈ｨ菴薙う繝｡繝ｼ繧ｸ・遺ｻ逕ｻ髱｢蜀・・險倬鹸繝・・繧ｿ縺ｯ繧ｵ繝ｳ繝励Ν陦ｨ遉ｺ縺ｧ縺呻ｼ・
++![繧ｿ繧､繝槭・逕ｻ髱｢・磯壼ｸｸ蠕・ｩ滉ｸｭ・云(./images/timer.png)
++*繧ｿ繧､繝槭・逕ｻ髱｢・磯壼ｸｸ蠕・ｩ滉ｸｭ・壹・繝・ム繝ｼ縺ｮ縲後Α繝九Δ繝ｼ繝峨榊・譖ｿ繝懊ち繝ｳ繝ｻ繝励Μ繧ｻ繝・ヨ繝舌・繝ｻ譛ｬ譌･縺ｮ險倬鹸繧ｹ繝医Μ繝・・莉倥″縲やｻ險倬鹸繝・・繧ｿ縺ｯ繧ｵ繝ｳ繝励Ν陦ｨ遉ｺ・・
+ 
+ ### 3.1 繝励Μ繧ｻ繝・ヨ繧帝∈謚槭☆繧・ 1. `繧ｿ繧､繝槭・` 繧ｿ繝紋ｸ企Κ縺ｮ繝励Μ繧ｻ繝・ヨ繝舌・縺九ｉ縲∽ｽｿ縺・◆縺・・繝ｪ繧ｻ繝・ヨ・井ｾ・ `繝昴Δ繝峨・繝ｭ讓呎ｺ・25/5蛻・縲～髢狗匱髮・ｸｭ 50/10蛻・・峨ｒ繧ｯ繝ｪ繝・け縺励∪縺吶・@@ -100,6 +100,9 @@
+ ### 3.7 譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ・lways on Top・峨ｒ菴ｿ縺・ 繧ｳ繝ｼ繝峨お繝・ぅ繧ｿ繧・ヶ繝ｩ繧ｦ繧ｶ縺ｪ縺ｩ蛻･繧｢繝励Μ繧呈桃菴懊＠縺ｪ縺後ｉ谿九ｊ譎る俣繧堤｢ｺ隱阪＠縺溘＞蝣ｴ蜷医・縲・*譛蜑埼擇繝溘ル繝｢繝ｼ繝・*縺ｫ蛻・ｊ譖ｿ縺医ｉ繧後∪縺吶・ 
++![譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ磯壼ｸｸ陦ｨ遉ｺ・云(./images/mini_mode.png)
++*譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ磯壼ｸｸ陦ｨ遉ｺ・・90ﾃ・6px 縺ｮ蟶ｸ譎よ怙蜑埼擇繧ｳ繝ｳ繝代け繝医ヰ繝ｼ縲ゆｽ懈･ｭ繝輔ぉ繝ｼ繧ｺ縺ｮ騾ｲ謐励→谿九ｊ譎る俣繧定｡ｨ遉ｺ・・
++
+ - **蛻・崛譁ｹ豕・*:
+   - 騾壼ｸｸ繝｢繝ｼ繝峨・繝倥ャ繝繝ｼ蜿ｳ蛛ｴ縺ｫ縺ゅｋ `繝溘ル繝｢繝ｼ繝荏 繝懊ち繝ｳ繧偵け繝ｪ繝・け
+   - 縺ｾ縺溘・繧ｭ繝ｼ繝懊・繝峨す繝ｧ繝ｼ繝医き繝・ヨ `Ctrl + Shift + M`・磯壼ｸｸ繝｢繝ｼ繝・竊・繝溘ル繝｢繝ｼ繝峨ｒ繝医げ繝ｫ縲ゅユ繧ｭ繧ｹ繝亥・蜉帶ｬ・↓繝輔か繝ｼ繧ｫ繧ｹ荳ｭ繧・・繝ｪ繧ｻ繝・ヨ繝｢繝ｼ繝繝ｫ陦ｨ遉ｺ荳ｭ縺ｯ辟｡蜉ｹ・・@@ -118,6 +121,9 @@
+ ### 3.8 莨第・辟｡隕匁､懃衍・・C謫堺ｽ懊ぎ繝ｼ繝会ｼ峨ｒ菴ｿ縺・ 縲御ｼ第・縺ｫ蜈･縺｣縺溘・縺ｫ縲√▽縺・◎縺ｮ縺ｾ縺ｾ菴懈･ｭ繧堤ｶ壹￠縺ｦ縺励∪縺・阪％縺ｨ繧帝亟縺舌◆繧√∽ｼ第・繝輔ぉ繝ｼ繧ｺ・・遏ｭ莨第・` / `髟ｷ莨第・`・峨・螳溯｡御ｸｭ縺ｫPC謫堺ｽ懊・邯咏ｶ壹ｒ讀懃衍縺吶ｋ讖溯・繧貞ｙ縺医※縺・∪縺呻ｼ亥・譛溯ｨｭ螳壹・ **蜴ｳ譬ｼ繝｢繝ｼ繝・*・峨・ 
++![繧ｿ繧､繝槭・逕ｻ髱｢・井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・云(./images/timer_break_guard.png)
++*莨第・辟｡隕匁､懃衍・亥宍譬ｼ繝｢繝ｼ繝会ｼ峨↓繧医ｋ閾ｪ蜍穂ｸ譎ょ●豁｢迥ｶ諷具ｼ夊・蜍募・髢九Λ繧､繝悶き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ騾ｲ謐励ヰ繝ｼ繝ｻ縲御ｻ雁屓縺ｮ莨第・縺縺題ｧ｣髯､縲阪御ｼ第・繧偵せ繧ｭ繝・・縺励※菴懈･ｭ縺ｸ縲阪・繧ｿ繝ｳ*
++
+ - **蜍穂ｽ懊Δ繝ｼ繝会ｼ・險ｭ螳啻 繧ｿ繝悶〒螟画峩蜿ｯ閭ｽ・・*:
+   - **蜴ｳ譬ｼ繝｢繝ｼ繝会ｼ亥・譛溯ｨｭ螳壹・謗ｨ螂ｨ・・*: 莨第・荳ｭ縺ｮ邯咏ｶ夂噪縺ｪPC謫堺ｽ懊ｒ讀懃衍縺吶ｋ縺ｨ縲∽ｼ第・繧ｿ繧､繝槭・繧定・蜍輔〒荳譎ょ●豁｢縺励仝indows 騾夂衍繝ｻ謗ｧ縺医ａ縺ｪ隴ｦ蜻企浹繝ｻ逕ｻ髱｢荳翫・繧｢繝ｳ繝舌・・上Ξ繝・ラ邉ｻ繝舌リ繝ｼ縺ｧ縺顔衍繧峨○縺励∪縺吶り・蜍穂ｸ譎ょ●豁｢荳ｭ縺ｯ逶｣隕夜俣髫斐′ `250ms` 縺ｸ閾ｪ蜍暮ｫ倬溷喧縺輔ｌ縲√ヰ繝翫・荳翫・ **縲梧焔繧呈ｭ｢繧√※閾ｪ蜍募・髢九∪縺ｧ・壹≠縺ｨ X 遘偵阪Λ繧､繝悶き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ縺ｨ騾ｲ謐励ヰ繝ｼ** 繧定ｦ九↑縺後ｉ縲・*5 遘帝俣辟｡謫堺ｽ・*縺ｫ縺ｪ縺｣縺溽椪髢薙↓繝ｩ繧ｰ縺ｪ縺剰・蜍輔〒莨第・繧貞・髢九＠縺ｾ縺呻ｼ磯比ｸｭ縺ｧ繝槭え繧ｹ縺悟ｰ代＠縺ｧ繧ょ虚縺上→ 5 遘偵°繧峨ｄ繧顔峩縺輔ｌ繧九％縺ｨ繧ゆｸ逶ｮ縺ｧ蛻・°繧翫∪縺呻ｼ峨り・蜍穂ｸ譎ょ●豁｢繝舌リ繝ｼ縺ｫ縺ｯ縲御ｻ雁屓縺ｮ莨第・縺縺題ｧ｣髯､縲阪↓蜉縺医√◎縺ｮ縺ｾ縺ｾ菴懈･ｭ縺ｸ謌ｻ繧翫◆縺・ｴ蜷医・ **縲御ｼ第・繧偵せ繧ｭ繝・・縺励※菴懈･ｭ縺ｸ縲・* 繝懊ち繝ｳ繧ゆｽｵ險ｭ縺励※縺・∪縺吶・   - **隴ｦ蜻翫・縺ｿ**: 繧ｿ繧､繝槭・縺ｯ蛛懈ｭ｢縺帙★縲仝indows 騾夂衍繝ｻ謗ｧ縺医ａ縺ｪ隴ｦ蜻企浹繝ｻ隴ｦ蜻翫ヰ繝翫・・医御ｼ第・譎る俣縺ｧ縺呻ｼ∵焔繧呈ｭ｢繧√※繝ｪ繝輔Ξ繝・す繝･縺励∪縺励ｇ縺・搾ｼ峨〒縺顔衍繧峨○縺励∪縺吶る夂衍縺ｮ騾｣邯壹せ繝代Β繧帝亟縺舌◆繧√∝・騾夂衍縺ｫ縺ｯ 30 遘帝俣縺ｮ繧ｯ繝ｼ繝ｫ繝繧ｦ繝ｳ繧定ｨｭ縺代※縺・∪縺吶・@@ -134,6 +140,9 @@
+ - **繝溘ル繝｢繝ｼ繝峨〒縺ｮ陦ｨ遉ｺ縺ｨ謫堺ｽ・*:
+   - 莨第・荳ｭ縺九▽讀懃衍縺梧怏蜉ｹ縺ｪ髢薙∝承蛛ｴ縺ｮ蟆上＆縺ｪ逶ｾ繧｢繧､繧ｳ繝ｳ・育屮隕紋ｸｭ: `Shield` / 荳譎りｧ｣髯､荳ｭ: `ShieldOff`・峨ｒ繝ｯ繝ｳ繧ｯ繝ｪ繝・け縺励※縲御ｻ雁屓縺縺題ｧ｣髯､ 竍・讀懃衍繧貞・髢九阪ｒ蠕蠕ｩ縺ｧ縺阪∪縺吶・   - 謫堺ｽ懈､懃衍荳ｭ縺ｯ荳顔ｫｯ 2px 縺ｫ繧｢繝ｳ繝舌・濶ｲ縺ｮ莠亥・繝舌・縺瑚｡ｨ遉ｺ縺輔ｌ縲∬・蜍穂ｸ譎ょ●豁｢荳ｭ縺ｯ荳顔ｫｯ 2px 縺ｮ蜀埼幕騾ｲ謐励ヰ繝ｼ縺ｨ `蛛懈ｭ｢繝ｻ蜀埼幕縺ｾ縺ｧ Xs` 縺ｮ繧ｳ繝ｳ繝代け繝医↑繧ｫ繧ｦ繝ｳ繝医ム繧ｦ繝ｳ縺瑚｡ｨ遉ｺ縺輔ｌ縺ｾ縺吶・+
++![譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・云(./images/mini_mode_break_guard.png)
++*譛蜑埼擇繝溘ル繝｢繝ｼ繝峨〒縺ｮ閾ｪ蜍穂ｸ譎ょ●豁｢陦ｨ遉ｺ・壻ｸ顔ｫｯ 2px 縺ｮ蜀埼幕騾ｲ謐励ヰ繝ｼ繝ｻ繧ｫ繧ｦ繝ｳ繝医ム繧ｦ繝ｳ陦ｨ遉ｺ繝ｻ繧ｬ繝ｼ繝牙ｾ蠕ｩ繝医げ繝ｫ・育崟繧｢繧､繧ｳ繝ｳ・・
+ - **繝励Λ繧､繝舌す繝ｼ繝ｻ繧ｻ繧ｭ繝･繝ｪ繝・ぅ**:
+   - 繧ｭ繝ｼ繝懊・繝峨ヵ繝・け縺ｯ荳蛻・ｽｿ逕ｨ縺帙★縲仝indows 讓呎ｺ・API・・GetLastInputInfo`・峨〒縲梧怙蠕後・蜈･蜉帙°繧峨・邨碁℃譎る俣・医Α繝ｪ遘抵ｼ峨阪・縺ｿ繧偵Γ繝｢繝ｪ荳翫〒蛻､螳壹＠縺ｾ縺吶よ款縺励◆繧ｭ繝ｼ繧・ｽｿ逕ｨ荳ｭ繧｢繝励Μ蜷阪・蜿門ｾ励・菫晏ｭ倥・螟夜Κ騾∽ｿ｡縺ｯ荳蛻・｡後＞縺ｾ縺帙ｓ縲Ａ險ｭ螳啻 繧ｿ繝悶・ **縲御ｻ慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ縲・* 繝懊ち繝ｳ縺九ｉ縲∵焚蠑上→蜈ｷ菴謎ｾ九↓繧医ｋ隧ｳ邏ｰ縺ｪ隗｣隱ｬ繝｢繝ｼ繝繝ｫ繧偵＞縺､縺ｧ繧ら｢ｺ隱阪〒縺阪∪縺吶・ 
+@@ -189,7 +198,7 @@
+ ## 5. 髻ｳ繝ｻWindows騾夂衍縺ｮ險ｭ螳壹→繝・せ繝域婿豕・ 
+ ![險ｭ螳壹ち繝望(./images/settings.png)
+-*險ｭ螳壹ち繝厄ｼ医し繧ｦ繝ｳ繝芽ｨｭ螳壹・Windows 繝医・繧ｹ繝磯夂衍繝ｻ繝・・繧ｿ菫晏ｭ伜・・・
++*險ｭ螳壹ち繝厄ｼ医し繧ｦ繝ｳ繝芽ｨｭ螳壹・Windows 繝医・繧ｹ繝磯夂衍繝ｻ莨第・辟｡隕匁､懃衍繝ｻ繝・・繧ｿ菫晏ｭ伜・・・
+ 
+ `險ｭ螳啻 繧ｿ繝悶〒繧｢繝励Μ蜈ｨ菴薙・繧ｵ繧ｦ繝ｳ繝峨・騾夂衍險ｭ螳壹ｒ螟画峩縺ｧ縺阪∪縺吶ょ､画峩縺励◆險ｭ螳壹・謫堺ｽ懊→蜷梧凾縺ｫ閾ｪ蜍穂ｿ晏ｭ倥＆繧後∪縺吶・ 
+@@ -208,6 +217,9 @@
+ 
+ ### 5.3 莨第・辟｡隕匁､懃衍・・C謫堺ｽ懊ぎ繝ｼ繝会ｼ・ - **莉慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ**: 繧ｻ繧ｯ繧ｷ繝ｧ繝ｳ隕句・縺怜承蛛ｴ縺ｮ繝懊ち繝ｳ繧偵け繝ｪ繝・け縺吶ｋ縺ｨ縲√・繝ｩ繧､繝舌す繝ｼ菫晁ｨｼ繝ｻ32bit 辟｡謫堺ｽ懈凾髢楢ｨ育ｮ励・3谿ｵ髫弱い繝ｫ繧ｴ繝ｪ繧ｺ繝・育幻莠域悄髢薙・繝ｪ繝ｼ繧ｭ繝ｼ繝舌こ繝・ヨ貍ｸ蛹門ｼ上→謨ｰ蛟､繧ｷ繝溘Η繝ｬ繝ｼ繧ｷ繝ｧ繝ｳ繝ｻ閾ｪ蜍募・髢具ｼ峨ｒ隗｣隱ｬ縺吶ｋ繧ｹ繧ｯ繝ｭ繝ｼ繝ｫ蜿ｯ閭ｽ縺ｪ繝｢繝ｼ繝繝ｫ縺碁幕縺阪∪縺吶・+
++![莨第・辟｡隕匁､懃衍縺ｮ莉慕ｵ・∩隗｣隱ｬ繝｢繝ｼ繝繝ｫ](./images/break_guard_help_modal.png)
++*縲御ｻ慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ縲阪°繧蛾幕縺剰ｧ｣隱ｬ繝｢繝ｼ繝繝ｫ・医・繝ｩ繧､繝舌す繝ｼ菫晁ｨｼ繝ｻ32bit 辟｡謫堺ｽ懈凾髢楢ｨ育ｮ励・3谿ｵ髫弱い繝ｫ繧ｴ繝ｪ繧ｺ繝繧貞峙隗｣・・
+ - **蜍穂ｽ懊Δ繝ｼ繝・*: `蜴ｳ譬ｼ繝｢繝ｼ繝会ｼ域耳螂ｨ・荏・亥・譛溷､・・ `隴ｦ蜻翫・縺ｿ` / `辟｡蜉ｹ` 縺ｮ3遞ｮ鬘槭°繧蛾∈謚槭〒縺阪∪縺吶・ - **讀懃衍諢溷ｺｦ**: 騾｣邯壽桃菴懊・讀懃衍髢ｾ蛟､繧・`鬮俶─蠎ｦ`・育ｴ・遘抵ｼ・ `讓呎ｺ冒・育ｴ・0遘偵・蛻晄悄蛟､・・ `菴取─蠎ｦ`・育ｴ・6遘抵ｼ峨°繧蛾∈謚槭〒縺阪∪縺呻ｼ亥虚菴懊Δ繝ｼ繝峨′ `辟｡蜉ｹ` 縺ｮ蝣ｴ蜷医・驕ｸ謚樔ｸ榊庄・峨・ 
+diff --git a/docs/design/03_screen_spec.md b/docs/design/03_screen_spec.md
+index dc9c654..b9e30ea 100644
+--- a/docs/design/03_screen_spec.md
++++ b/docs/design/03_screen_spec.md
+@@ -100,7 +100,11 @@ flowchart LR
+ 
+ ### 3.2 `TimerView`・・src/features/timer/TimerView.tsx`・・ 
+-![繧ｿ繧､繝槭・逕ｻ髱｢](../images/timer.jpg)
++![繧ｿ繧､繝槭・逕ｻ髱｢・磯壼ｸｸ蠕・ｩ滉ｸｭ・云(../images/timer.png)
++*TimerView・磯壼ｸｸ蠕・ｩ滉ｸｭ・壹・繝・ム繝ｼ縺ｮ繝溘ル繝｢繝ｼ繝牙・譖ｿ繝懊ち繝ｳ繝ｻ繝励Μ繧ｻ繝・ヨ繝舌・繝ｻ譛ｬ譌･縺ｮ險倬鹸繧ｹ繝医Μ繝・・・・
++
++![繧ｿ繧､繝槭・逕ｻ髱｢・井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・云(../images/timer_break_guard.png)
++*TimerView・井ｼ第・辟｡隕匁､懃衍繝ｻ蜴ｳ譬ｼ繝｢繝ｼ繝芽・蜍穂ｸ譎ょ●豁｢荳ｭ・壹Λ繧､繝悶き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ騾ｲ謐励ヰ繝ｼ繝ｻ隗｣髯､・上せ繧ｭ繝・・謫堺ｽ懶ｼ・
+ 
+ 繝輔ぉ繝ｼ繧ｺ蛻･繝・・繝樣・濶ｲ・・MODE_THEME`・・
+ - `work`: Indigo・・indigo-400` / `indigo-500` / `indigo-600`・・@@ -148,6 +152,7 @@ flowchart LR
+ ### 3.3 `PresetModal`・・src/features/presets/PresetModal.tsx`・・ 
+ ![譁ｰ隕上・繝ｪ繧ｻ繝・ヨ菴懈・繝｢繝ｼ繝繝ｫ](../images/preset_modal.png)
++*PresetModal・域眠隕上・繝ｪ繧ｻ繝・ヨ菴懈・繝｢繝ｼ繝会ｼ・
+ 
+ #### 陦ｨ遉ｺ鬆・岼荳隕ｧ
+ 
+@@ -190,6 +195,7 @@ flowchart LR
+ ### 3.4 `HistoryView`・・HistoryView.tsx`, `TodaySummaryCards.tsx`, `SessionList.tsx`・・ 
+ ![螻･豁ｴ繝ｻ蛻・梵逕ｻ髱｢](../images/history.png)
++*HistoryView・域悽譌･縺ｮ髮・ｨ医き繝ｼ繝峨・繧ｻ繝・す繝ｧ繝ｳ螻･豁ｴ荳隕ｧ・・
+ 
+ #### 陦ｨ遉ｺ鬆・岼荳隕ｧ
+ 
+@@ -219,6 +225,7 @@ flowchart LR
+ ### 3.5 `SettingsView`・・src/features/settings/SettingsView.tsx`・・ 
+ ![險ｭ螳夂判髱｢](../images/settings.png)
++*SettingsView・医し繧ｦ繝ｳ繝芽ｨｭ螳壹・Windows 繝医・繧ｹ繝磯夂衍繝ｻ莨第・辟｡隕匁､懃衍繝ｻ繝・・繧ｿ菫晏ｭ伜・・・
+ 
+ #### 陦ｨ遉ｺ鬆・岼荳隕ｧ
+ 
+@@ -246,6 +253,9 @@ flowchart LR
+ | `莉慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ` 繧ｯ繝ｪ繝・け | `breakGuardHelpOpen = true` 縺ｨ縺励※ `BreakGuardHelpModal` 繧定｡ｨ遉ｺ・・Escape`繝ｻ閭梧勹繧ｯ繝ｪ繝・け繝ｻ`X` / `髢峨§繧義 繝懊ち繝ｳ縺ｧ髢峨§繧具ｼ・|
+ 
+ #### 3.5.1 `BreakGuardHelpModal`・・src/features/settings/BreakGuardHelpModal.tsx`・・+
++![莨第・辟｡隕匁､懃衍縺ｮ莉慕ｵ・∩隗｣隱ｬ繝｢繝ｼ繝繝ｫ](../images/break_guard_help_modal.png)
++*BreakGuardHelpModal・域､懃衍繧｢繝ｫ繧ｴ繝ｪ繧ｺ繝縺ｨ繝励Λ繧､繝舌す繝ｼ菫晁ｨｼ縺ｮ隗｣隱ｬ繝｢繝ｼ繝繝ｫ・・
+ - 繧ｹ繧ｯ繝ｭ繝ｼ繝ｫ蜿ｯ閭ｽ縺ｪ隧ｳ邏ｰ隗｣隱ｬ繝｢繝ｼ繝繝ｫ・・max-w-2xl max-h-[86vh]`繝ｻ蝗ｺ螳壹・繝・ム繝ｼ・・ヵ繝・ち繝ｼ繝ｻ螟夜Κ謨ｰ蠑上Λ繧､繝悶Λ繝ｪ荳堺ｽｿ逕ｨ・峨・ - 讒区・蜀・ｮｹ:
+   1. 縺ｪ縺懊％縺ｮ讖溯・縺後≠繧九・縺・& 繝励Λ繧､繝舌す繝ｼ菫晁ｨｼ・医ヵ繝・け荳堺ｽｿ逕ｨ繝ｻ`idle_ms` 縺ｮ縺ｿ繝｡繝｢繝ｪ荳雁愛螳壹・螳悟・繧ｪ繝輔Λ繧､繝ｳ・・@@ -256,6 +266,12 @@ flowchart LR
+ 
+ ### 3.6 `MiniTimerView`・・src/features/timer/MiniTimerView.tsx`・・ 
++![譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ磯壼ｸｸ陦ｨ遉ｺ・云(../images/mini_mode.png)
++*MiniTimerView・磯壼ｸｸ陦ｨ遉ｺ・・90ﾃ・6 隲也炊繧ｵ繧､繧ｺ繝ｻ菴懈･ｭ繝輔ぉ繝ｼ繧ｺ螳溯｡御ｸｭ・・
++
++![譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・云(../images/mini_mode_break_guard.png)
++*MiniTimerView・井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・壻ｸ顔ｫｯ 2px 蜀埼幕繝舌・繝ｻ繧ｫ繧ｦ繝ｳ繝医ム繧ｦ繝ｳ繝ｻ逶ｾ繝医げ繝ｫ・・
++
+ - **繧ｦ繧｣繝ｳ繝峨え隲也炊繧ｵ繧､繧ｺ**: 蟷・`290px` ﾃ・鬮倥＆ `76px`・医ヵ繝ｬ繝ｼ繝繝ｬ繧ｹ `setDecorations(false)`縲√Μ繧ｵ繧､繧ｺ荳榊庄 `setResizable(false)`縲∝ｸｸ譎よ怙蜑埼擇 `setAlwaysOnTop(true)`・峨・ - **繝輔ぉ繝ｼ繧ｺ蛻･繝・・繝樣・濶ｲ・・MINI_MODE_THEME`・・*: `TimerView` 縺ｨ邨ｱ荳・・work`: Indigo / `break`: Emerald / `long_break`: Violet・峨・ 
+diff --git a/docs/images/history.png b/docs/images/history.png
+index 8882b8c..65124a4 100644
+Binary files a/docs/images/history.png and b/docs/images/history.png differ
+diff --git a/docs/images/preset_modal.png b/docs/images/preset_modal.png
+index 42f3f46..724ff7c 100644
+Binary files a/docs/images/preset_modal.png and b/docs/images/preset_modal.png differ
+diff --git a/docs/images/settings.png b/docs/images/settings.png
+index 48dbb72..a7caa2d 100644
+Binary files a/docs/images/settings.png and b/docs/images/settings.png differ
+diff --git a/docs/images/timer.jpg b/docs/images/timer.jpg
+deleted file mode 100644
+index e559cea..0000000
+Binary files a/docs/images/timer.jpg and /dev/null differ
+diff --git a/package.json b/package.json
+index 0edfd5b..830c0dc 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,9 @@
+     "build": "tsc && vite build",
+     "preview": "vite preview",
+     "tauri": "tauri",
+-    "docs:pdf": "node scripts/build-docs-pdf.mjs"
++    "docs:screenshots": "node scripts/capture-docs-screenshots.mjs",
++    "docs:pdf": "node scripts/build-docs-pdf.mjs",
++    "docs:all": "npm run docs:screenshots && npm run docs:pdf"
+   },
+   "dependencies": {
+     "@tauri-apps/api": "^2",
+diff --git a/scripts/build-docs-pdf.mjs b/scripts/build-docs-pdf.mjs
+index e550e1d..be0ebe6 100644
+--- a/scripts/build-docs-pdf.mjs
++++ b/scripts/build-docs-pdf.mjs
+@@ -196,6 +196,16 @@ function escapeHtml(value) {
+     .replace(/'/g, "&#39;");
+ }
+ 
++/**
++ * CSS 縺ｮ `content: "..."` 譁・ｭ怜・繝ｪ繝・Λ繝ｫ縺ｸ螳牙・縺ｫ蝓九ａ霎ｼ繧縺溘ａ縺ｮ繧ｨ繧ｹ繧ｱ繝ｼ繝怜・逅・・+ */
++function escapeCssString(value) {
++  return String(value)
++    .replace(/\\/g, "\\\\")
++    .replace(/"/g, '\\"')
++    .replace(/\r?\n/g, " ");
++}
++
+ function unescapeHtmlEntities(value) {
+   return String(value)
+     .replace(/&quot;/g, '"')
+@@ -806,6 +816,8 @@ function buildTocHtml({ spec, headings }) {
+ function buildFullHtml({ spec, generatedAtJst, convertedDocs, headings }) {
+   const coverHtml = buildCoverHtml({ spec, generatedAtJst, convertedDocs });
+   const tocHtml = buildTocHtml({ spec, headings });
++  const cssHeaderText = escapeCssString(`Intervalis v${spec.appVersion}`);
++  const cssFooterTitle = escapeCssString(spec.documentTitle);
+ 
+   const bodySectionsHtml = convertedDocs
+     .map((doc, idx) => {
+@@ -822,17 +834,65 @@ function buildFullHtml({ spec, generatedAtJst, convertedDocs, headings }) {
+   <title>${escapeHtml(spec.documentTitle)}</title>
+   <style>
+     /* ======================================================================
+-       繝壹・繧ｸ險ｭ螳夲ｼ・4 邵ｦ繝ｻ繧ｿ繝悶Ξ繝・ヨ/繧ｹ繝槭・縺ｧ繧よ枚蟄励′螟ｧ縺阪￥隱ｭ繧√ｋ謗ｧ縺医ａ菴咏區・・+       繝壹・繧ｸ險ｭ螳夲ｼ・4 邵ｦ繝ｻCSS Paged Media 縺ｮ繝槭・繧ｸ繝ｳ繝懊ャ繧ｯ繧ｹ縺ｧ 2 繝壹・繧ｸ逶ｮ莉･髯阪・縺ｿ
++       繝倥ャ繝繝ｼ・上ヵ繝・ち繝ｼ・上・繝ｼ繧ｸ逡ｪ蜿ｷ繧呈緒逕ｻ縺励∬｡ｨ邏吶∈縺ｮ隕句・繧後・驥阪↑繧翫ｒ譬ｹ譛ｬ隗｣豸茨ｼ・        ====================================================================== */
+     @page {
+       size: A4 portrait;
+-      margin: 14mm 12mm 14mm 12mm;
++      margin: 15mm 12mm 15mm 12mm;
++
++      @top-right {
++        content: "${cssHeaderText}";
++        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
++        font-size: 7.5pt;
++        color: #94a3b8;
++        vertical-align: bottom;
++        padding-bottom: 3.5mm;
++      }
++
++      @bottom-left {
++        content: "${cssFooterTitle}";
++        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
++        font-size: 7.5pt;
++        color: #64748b;
++        vertical-align: top;
++        padding-top: 3.5mm;
++      }
++
++      @bottom-right {
++        content: counter(page) " / " counter(pages);
++        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
++        font-size: 7.5pt;
++        color: #64748b;
++        vertical-align: top;
++        padding-top: 3.5mm;
++      }
+     }
+ 
+-    /* 陦ｨ邏吶・繝ｼ繧ｸ縺ｮ縺ｿ菴咏區 0 縺ｫ縺励※繝輔Ν繝悶Μ繝ｼ繝蛾｢ｨ繝ｬ繧､繧｢繧ｦ繝茨ｼ九・繝・ム繝ｼ/繝輔ャ繧ｿ繝ｼ陲ｫ繧翫ｒ謚第ｭ｢ */
++    /* 陦ｨ邏呻ｼ・ 繝壹・繧ｸ逶ｮ・峨・繝輔Ν繝悶Μ繝ｼ繝会ｼ・argin: 0・峨↓縺励∝・繝槭・繧ｸ繝ｳ繝懊ャ繧ｯ繧ｹ繧堤┌蜉ｹ蛹悶＠縺ｦ
++       繝倥ャ繝繝ｼ繝ｻ繝輔ャ繧ｿ繝ｼ繝ｻ繝壹・繧ｸ逡ｪ蜿ｷ繧剃ｸ蛻・｡ｨ遉ｺ縺励↑縺・*/
+     @page :first {
+       size: A4 portrait;
+       margin: 0;
++
++      @top-left {
++        content: none;
++      }
++      @top-center {
++        content: none;
++      }
++      @top-right {
++        content: none;
++      }
++      @bottom-left {
++        content: none;
++      }
++      @bottom-center {
++        content: none;
++      }
++      @bottom-right {
++        content: none;
++      }
+     }
+ 
+     * {
+@@ -1706,19 +1766,10 @@ async function buildSinglePdf({ browser, spec, outputDir, docsRealDir, generated
+     });
+ 
+     const outputPdfPath = path.join(outputDir, spec.outputFileName);
+-    const headerTemplate = `
+-      <div style="width: 100%; font-family: 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif; font-size: 7.5pt; color: #94a3b8; padding: 0 12mm; text-align: right;">
+-        Intervalis v${escapeHtml(spec.appVersion)}
+-      </div>
+-    `;
+-    const footerTemplate = `
+-      <div style="width: 100%; font-family: 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif; font-size: 7.5pt; color: #64748b; padding: 0 12mm; display: flex; justify-content: space-between; align-items: center;">
+-        <span>${escapeHtml(spec.documentTitle)}</span>
+-        <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
+-      </div>
+-    `;
+ 
+-    // PDF 縺励♀繧・(outline)繝ｻ繧ｿ繧ｰ莉倥″ PDF (tagged)繝ｻ繝倥ャ繝繝ｼ/繝輔ャ繧ｿ繝ｼ繧呈怏蜉ｹ蛹悶＠縺ｦ蜃ｺ蜉・+    // Playwright 縺ｮ displayHeaderFooter: true 縺ｯ @page :first { margin: 0 } 繧堤┌隕悶＠縺ｦ
++    // 1 繝壹・繧ｸ逶ｮ・郁｡ｨ邏呻ｼ峨↓繧ゅ・繝・ム繝ｼ・上ヵ繝・ち繝ｼ繧貞ｼｷ蛻ｶ謠冗判縺嶺ｸ狗ｫｯ縺ｧ隕句・繧後・驥阪↑繧翫ｒ襍ｷ縺薙☆縺溘ａ縲・+    // displayHeaderFooter: false 縺ｨ縺励，SS Paged Media 縺ｮ @page 繝槭・繧ｸ繝ｳ繝懊ャ繧ｯ繧ｹ縺ｫ荳蜈・喧縺吶ｋ縲・     await page.pdf({
+       path: outputPdfPath,
+       format: "A4",
+@@ -1726,15 +1777,7 @@ async function buildSinglePdf({ browser, spec, outputDir, docsRealDir, generated
+       printBackground: true,
+       outline: true,
+       tagged: true,
+-      displayHeaderFooter: true,
+-      headerTemplate,
+-      footerTemplate,
+-      margin: {
+-        top: "14mm",
+-        bottom: "14mm",
+-        left: "12mm",
+-        right: "12mm",
+-      },
++      displayHeaderFooter: false,
+     });
+ 
+     const pdfBuffer = await fs.readFile(outputPdfPath);
+diff --git a/docs/images/break_guard_help_modal.png b/docs/images/break_guard_help_modal.png
+new file mode 100644
+index 0000000..fb45044
+Binary files /dev/null and b/docs/images/break_guard_help_modal.png differ
+diff --git a/docs/images/mini_mode.png b/docs/images/mini_mode.png
+new file mode 100644
+index 0000000..3b35b08
+Binary files /dev/null and b/docs/images/mini_mode.png differ
+diff --git a/docs/images/mini_mode_break_guard.png b/docs/images/mini_mode_break_guard.png
+new file mode 100644
+index 0000000..5a46278
+Binary files /dev/null and b/docs/images/mini_mode_break_guard.png differ
+diff --git a/docs/images/timer.png b/docs/images/timer.png
+new file mode 100644
+index 0000000..327eca3
+Binary files /dev/null and b/docs/images/timer.png differ
+diff --git a/docs/images/timer_break_guard.png b/docs/images/timer_break_guard.png
+new file mode 100644
+index 0000000..1eff65f
+Binary files /dev/null and b/docs/images/timer_break_guard.png differ
+diff --git a/scripts/capture-docs-screenshots.mjs b/scripts/capture-docs-screenshots.mjs
+new file mode 100644
+index 0000000..c6158d1
+--- /dev/null
++++ b/scripts/capture-docs-screenshots.mjs
+@@ -0,0 +1,1080 @@
++#!/usr/bin/env node
++/**
++ * Intervalis 繝峨く繝･繝｡繝ｳ繝育畑繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ閾ｪ蜍墓聴蠖ｱ繧ｹ繧ｯ繝ｪ繝励ヨ・域ｨｩ髯舌ぞ繝ｭ繝ｻ螳悟・繝ｭ繝ｼ繧ｫ繝ｫ蜍穂ｽ懶ｼ・+ *
++ * 縲占ｨｭ險域э蝗ｳ繝ｻ繧ｻ繧ｭ繝･繝ｪ繝・ぅ・・・繝ｩ繧､繝舌す繝ｼ譁ｹ驥昴・+ *   1. OS 逕ｻ髱｢骭ｲ逕ｻ繝ｻ繝・せ繧ｯ繝医ャ繝玲桃菴懈ｨｩ髯舌ｒ荳蛻・ｽｿ繧上↑縺・炊逕ｱ:
++ *      - 螳溘ョ繧ｹ繧ｯ繝医ャ繝励・繧ｦ繧｣繝ｳ繝峨え謦ｮ蠖ｱ・・rintWindow / 逕ｻ髱｢繧ｭ繝｣繝励メ繝｣ API・峨・ OS 讓ｩ髯舌ｄ
++ *        繝ｦ繝ｼ繧ｶ繝ｼ迺ｰ蠅・ｼ亥｣∫ｴ吶・騾夂衍繝ｻ隗｣蜒丞ｺｦ繝ｻDPI繝ｻ螳溘ョ繝ｼ繧ｿ・峨・豺ｷ蜈･繝ｪ繧ｹ繧ｯ繧剃ｼｴ縺・∪縺吶・+ *      - 譛ｬ繧ｹ繧ｯ繝ｪ繝励ヨ縺ｯ `playwright-core` ・・繝倥ャ繝峨Ξ繧ｹ Microsoft Edge・医ヵ繧ｩ繝ｼ繝ｫ繝舌ャ繧ｯ Chrome・峨〒
++ *        `127.0.0.1` 縺ｮ荳譎・Vite 繧ｵ繝ｼ繝舌・荳翫・繝輔Ο繝ｳ繝医お繝ｳ繝峨ｒ謠冗判繝ｻ謦ｮ蠖ｱ縺吶ｋ縺薙→縺ｧ縲・+ *        OS 讓ｩ髯舌ぞ繝ｭ繝ｻ蜀咲樟諤ｧ 100% 縺ｧ譛譁ｰ UI 縺ｮ繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ繧定・蜍慕函謌舌＠縺ｾ縺吶・+ *   2. 螳・DB・・QLite・峨♀繧医・繝ｦ繝ｼ繧ｶ繝ｼ險ｭ螳夲ｼ・ppData / WebView2・峨∈荳蛻・ｧｦ繧後↑縺・ｧ区・:
++ *      - 繧｢繝励Μ譛ｬ逡ｪ繧ｳ繝ｼ繝会ｼ・src/`, `src-tauri/`, `tauri.conf.json`・峨・螟画峩縺帙★縲・+ *        Playwright 縺ｮ `page.addInitScript()` 邨檎罰縺ｧ繝倥ャ繝峨Ξ繧ｹ繝悶Λ繧ｦ繧ｶ蜀・□縺代↓
++ *        Tauri v2 縺ｮ霆ｽ驥上う繝ｳ繝｡繝｢繝ｪ繝｢繝・け繧呈ｳｨ蜈･縺励∪縺吶・+ *      - SQLite 繝励Λ繧ｰ繧､繝ｳ縺ｮ繝励Μ繧ｻ繝・ヨ繝ｻ譛ｬ譌･縺ｮ螻･豁ｴ繝ｻ髮・ｨ医け繧ｨ繝ｪ縲仝indow API縲・+ *        Break Guard 繧ｳ繝槭Φ繝峨・夂衍 API 繧偵☆縺ｹ縺ｦ繝｡繝｢繝ｪ荳翫・繧ｯ繝ｪ繝ｼ繝ｳ縺ｪ繧ｵ繝ｳ繝励Ν繝・・繧ｿ縺ｧ蠢懃ｭ斐＠縺ｾ縺吶・+ *   3. 螳悟・繧ｪ繝輔Λ繧､繝ｳ菫晁ｨｼ:
++ *      - `page.route()` 縺ｧ繝ｭ繝ｼ繧ｫ繝ｫ Vite 繧ｵ繝ｼ繝舌・・・127.0.0.1:<port>`・我ｻ･螟悶・
++ *        縺吶∋縺ｦ縺ｮ `http://` / `https://` 騾壻ｿ｡繧貞叉蠎ｧ縺ｫ驕ｮ譁ｭ縺励∪縺吶・+ *   4. 莨第・辟｡隕匁､懃衍・亥宍譬ｼ繝｢繝ｼ繝芽・蜍穂ｸ譎ょ●豁｢・峨・豎ｺ螳夊ｫ也噪縺ｪ蜀咲樟譁ｹ豕・
++ *      - `useBreakGuard.ts` 縺ｯ縲御ｼ第・髢句ｧ・10 遘堤幻莠医坂・縲・ 遘帝俣髫斐Μ繝ｼ繧ｭ繝ｼ繝舌こ繝・ヨ・域ｨ呎ｺ夜明蛟､ 10・峨・+ *        竊偵瑚・蜍穂ｸ譎ょ●豁｢・・5 遘堤┌謫堺ｽ懊き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ縲阪・ 3 谿ｵ髫弱〒蜍穂ｽ懊＠縺ｾ縺吶・+ *      - 繝｢繝・け蜀・・莉ｮ諠ｳ繧ｯ繝ｭ繝・け繧ｪ繝輔そ繝・ヨ・・advanceClock`・峨〒 `Date.now()` / `performance.now()` 繧・+ *        騾ｲ繧√▽縺､縲～break-guard:idle-sample` 繧､繝吶Φ繝医ｒ豕ｨ蜈･縺吶ｋ縺薙→縺ｧ縲∝ｮ滓凾髢薙ｒ蠕・◆縺壹↓
++ *        閾ｪ蜍穂ｸ譎ょ●豁｢繝舌リ繝ｼ繝ｻ繝ｩ繧､繝悶き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ騾ｲ謐励ヰ繝ｼ繝ｻ繝溘ル繝｢繝ｼ繝芽・蜍募●豁｢陦ｨ遉ｺ繧呈ｭ｣遒ｺ縺ｫ謦ｮ蠖ｱ縺励∪縺吶・+ *
++ * 縲蝉ｽｿ縺・婿縲・+ *   npm run docs:screenshots
++ */
++
++import fs from "node:fs/promises";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import { chromium } from "playwright-core";
++import { createServer } from "vite";
++
++// ============================================================================
++// 繝代せ螳夂ｾｩ・医☆縺ｹ縺ｦ繧ｹ繧ｯ繝ｪ繝励ヨ閾ｪ霄ｫ縺ｮ菴咲ｽｮ縺九ｉ逶ｸ蟇ｾ隗｣豎ｺ・・+// ============================================================================
++const __filename = fileURLToPath(import.meta.url);
++const __dirname = path.dirname(__filename);
++const PROJECT_ROOT = path.resolve(__dirname, "..");
++const IMAGES_DIR = path.resolve(PROJECT_ROOT, "docs", "images");
++
++const NORMAL_VIEWPORT = Object.freeze({ width: 980, height: 720 });
++const MINI_VIEWPORT = Object.freeze({ width: 290, height: 76 });
++const DEVICE_SCALE_FACTOR = 2;
++
++// ============================================================================
++// 繧ｯ繝ｪ繝ｼ繝ｳ縺ｪ繧ｵ繝ｳ繝励Ν繝・・繧ｿ逕滓・・亥ｮ溯｡梧律縺ｮ繝ｭ繝ｼ繧ｫ繝ｫ譌･莉伜渕貅厄ｼ・+// ============================================================================
++
++function pad2(n) {
++  return String(n).padStart(2, "0");
++}
++
++function formatLocalDate(date) {
++  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
++}
++
++/**
++ * 繝峨く繝･繝｡繝ｳ繝域軸霈臥畑縺ｮ繧ｯ繝ｪ繝ｼ繝ｳ縺ｪ繝励Μ繧ｻ繝・ヨ繝ｻ繧ｻ繝・す繝ｧ繝ｳ繧ｵ繝ｳ繝励Ν繝・・繧ｿ繧堤函謌舌☆繧九・+ * `src/lib/datetime.ts` 縺ｮ `getLocalDateRangeForToday()` 縺ｨ蜷後§繝ｭ繝ｼ繧ｫ繝ｫ譌･莉伜渕貅悶〒逕滓・縺吶ｋ縺溘ａ縲・+ * 縺ｩ縺ｮ譌･縺ｫ螳溯｡後＠縺ｦ繧ゅ梧悽譌･縺ｮ髮・ｨ医阪→縲梧悽譌･縺ｮ螻･豁ｴ縲阪梧怙霑代・螻･豁ｴ縲阪′謨ｴ蜷医＠縺溽憾諷九〒陦ｨ遉ｺ縺輔ｌ繧九・+ */
++function buildSeedData() {
++  const now = new Date();
++  const today = formatLocalDate(now);
++  const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
++  const yesterday = formatLocalDate(yesterdayDate);
++
++  const presets = [
++    {
++      id: 1,
++      name: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      work_minutes: 25,
++      break_minutes: 5,
++      long_break_minutes: 15,
++      cycles: 4,
++      auto_start: 0,
++      sound_enabled: 1,
++      is_default: 1,
++      created_at: `${yesterday} 08:30:00`,
++      updated_at: `${yesterday} 08:30:00`,
++    },
++    {
++      id: 2,
++      name: "髢狗匱髮・ｸｭ",
++      work_minutes: 50,
++      break_minutes: 10,
++      long_break_minutes: 20,
++      cycles: 3,
++      auto_start: 1,
++      sound_enabled: 1,
++      is_default: 0,
++      created_at: `${yesterday} 08:31:00`,
++      updated_at: `${yesterday} 08:31:00`,
++    },
++    {
++      id: 3,
++      name: "闍ｱ隱槫ｭｦ鄙・,
++      work_minutes: 30,
++      break_minutes: 5,
++      long_break_minutes: 15,
++      cycles: 4,
++      auto_start: 0,
++      sound_enabled: 0,
++      is_default: 0,
++      created_at: `${yesterday} 08:32:00`,
++      updated_at: `${yesterday} 08:32:00`,
++    },
++  ];
++
++  // 譛ｬ譌･ 7 莉ｶ・亥粋險井ｽ懈･ｭ: 1譎る俣55蛻・/ 螳御ｺ・ｽ懈･ｭ: 3蝗・/ 蜷郁ｨ井ｼ第・: 20蛻・/ 蜈ｨ繝輔ぉ繝ｼ繧ｺ螳御ｺ・ 6蝗橸ｼ会ｼ・譏ｨ譌･ 2 莉ｶ
++  const sessions = [
++    {
++      id: 1,
++      preset_id: 2,
++      preset_name_snapshot: "髢狗匱髮・ｸｭ",
++      mode: "work",
++      started_at: `${yesterday} 14:00:00`,
++      ended_at: `${yesterday} 14:50:00`,
++      planned_seconds: 3000,
++      actual_seconds: 3000,
++      status: "completed",
++      category_tag: "API險ｭ險・,
++      memo: "",
++      created_at: `${yesterday} 14:50:00`,
++    },
++    {
++      id: 2,
++      preset_id: 2,
++      preset_name_snapshot: "髢狗匱髮・ｸｭ",
++      mode: "long_break",
++      started_at: `${yesterday} 14:50:00`,
++      ended_at: `${yesterday} 15:10:00`,
++      planned_seconds: 1200,
++      actual_seconds: 1200,
++      status: "completed",
++      category_tag: "",
++      memo: "",
++      created_at: `${yesterday} 15:10:00`,
++    },
++    {
++      id: 3,
++      preset_id: 1,
++      preset_name_snapshot: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      mode: "work",
++      started_at: `${today} 09:00:00`,
++      ended_at: `${today} 09:25:00`,
++      planned_seconds: 1500,
++      actual_seconds: 1500,
++      status: "completed",
++      category_tag: "險ｭ險医Ξ繝薙Η繝ｼ",
++      memo: "",
++      created_at: `${today} 09:25:00`,
++    },
++    {
++      id: 4,
++      preset_id: 1,
++      preset_name_snapshot: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      mode: "break",
++      started_at: `${today} 09:25:00`,
++      ended_at: `${today} 09:30:00`,
++      planned_seconds: 300,
++      actual_seconds: 300,
++      status: "completed",
++      category_tag: "",
++      memo: "",
++      created_at: `${today} 09:30:00`,
++    },
++    {
++      id: 5,
++      preset_id: 1,
++      preset_name_snapshot: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      mode: "work",
++      started_at: `${today} 09:32:00`,
++      ended_at: `${today} 09:57:00`,
++      planned_seconds: 1500,
++      actual_seconds: 1500,
++      status: "completed",
++      category_tag: "UI螳溯｣・,
++      memo: "",
++      created_at: `${today} 09:57:00`,
++    },
++    {
++      id: 6,
++      preset_id: 1,
++      preset_name_snapshot: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      mode: "break",
++      started_at: `${today} 09:57:00`,
++      ended_at: `${today} 10:02:00`,
++      planned_seconds: 300,
++      actual_seconds: 300,
++      status: "completed",
++      category_tag: "",
++      memo: "",
++      created_at: `${today} 10:02:00`,
++    },
++    {
++      id: 7,
++      preset_id: 2,
++      preset_name_snapshot: "髢狗匱髮・ｸｭ",
++      mode: "work",
++      started_at: `${today} 10:15:00`,
++      ended_at: `${today} 11:05:00`,
++      planned_seconds: 3000,
++      actual_seconds: 3000,
++      status: "completed",
++      category_tag: "Rust騾｣謳ｺ",
++      memo: "",
++      created_at: `${today} 11:05:00`,
++    },
++    {
++      id: 8,
++      preset_id: 2,
++      preset_name_snapshot: "髢狗匱髮・ｸｭ",
++      mode: "break",
++      started_at: `${today} 11:05:00`,
++      ended_at: `${today} 11:15:00`,
++      planned_seconds: 600,
++      actual_seconds: 600,
++      status: "completed",
++      category_tag: "",
++      memo: "",
++      created_at: `${today} 11:15:00`,
++    },
++    {
++      id: 9,
++      preset_id: 1,
++      preset_name_snapshot: "繝昴Δ繝峨・繝ｭ讓呎ｺ・,
++      mode: "work",
++      started_at: `${today} 13:30:00`,
++      ended_at: `${today} 13:45:00`,
++      planned_seconds: 1500,
++      actual_seconds: 900,
++      status: "aborted",
++      category_tag: "繝峨く繝･繝｡繝ｳ繝・,
++      memo: "",
++      created_at: `${today} 13:45:00`,
++    },
++  ];
++
++  return { presets, sessions };
++}
++
++// ============================================================================
++// 繝倥ャ繝峨Ξ繧ｹ繝悶Λ繧ｦ繧ｶ蜀・∈豕ｨ蜈･縺吶ｋ Tauri v2 霆ｽ驥上う繝ｳ繝｡繝｢繝ｪ繝｢繝・け
++// ============================================================================
++
++/**
++ * Playwright 縺ｮ `page.addInitScript()` 縺九ｉ繝悶Λ繧ｦ繧ｶ繧ｳ繝ｳ繝・く繧ｹ繝亥・縺ｧ螳溯｡後＆繧後ｋ蛻晄悄蛹夜未謨ｰ縲・+ * 繧｢繝励Μ譛ｬ逡ｪ繧ｳ繝ｼ繝峨∈荳蛻・焔繧貞・繧後★縺ｫ縲∽ｻ･荳九ｒ繝｡繝｢繝ｪ荳翫・縺ｿ縺ｧ繧ｨ繝溘Η繝ｬ繝ｼ繝医☆繧・
++ *   1. `window.isTauri` / `window.__TAURI_INTERNALS__` / `window.__TAURI_EVENT_PLUGIN_INTERNALS__`
++ *   2. `@tauri-apps/plugin-sql`・・resets / sessions 繝・・繝悶Ν縺ｮ SELECT繝ｻ髮・ｨ医・INSERT/UPDATE/DELETE・・+ *   3. `@tauri-apps/api/window`・域怙蜑埼擇繝溘ル繝｢繝ｼ繝牙・譖ｿ譎ゅ・繧ｵ繧､繧ｺ繝ｻ菴咲ｽｮ繝ｻ陬・｣ｾ繝ｻ繝｢繝九ち繝ｼ諠・ｱ・・+ *   4. `@tauri-apps/api/event` ・・Break Guard 繧ｳ繝槭Φ繝会ｼ・start_break_guard_monitor` 遲会ｼ・+ *   5. 莉ｮ諠ｳ繧ｯ繝ｭ繝・け繧ｪ繝輔そ繝・ヨ・・Date.now` / `performance.now`・峨↓繧医ｋ豎ｺ螳夊ｫ也噪縺ｪ譎る俣騾ｲ陦・+ */
++function installTauriMock(seedData) {
++  // 蜑榊屓縺ｮ迥ｶ諷九′荳蛻・ｮ九ｉ縺ｪ縺・ｈ縺・∬ｵｷ蜍墓凾縺ｫ繝悶Λ繧ｦ繧ｶ蜀・localStorage 繧偵け繝ｪ繝ｼ繝ｳ縺ｫ蛻晄悄蛹・+  try {
++    window.localStorage.clear();
++  } catch {
++    // 繧ｹ繝医Ξ繝ｼ繧ｸ辟｡蜉ｹ迺ｰ蠅・〒繧ら┌隕悶＠縺ｦ邯咏ｶ・+  }
++
++  // --------------------------------------------------------------------------
++  // 1. 莉ｮ諠ｳ繧ｯ繝ｭ繝・け繧ｪ繝輔そ繝・ヨ・・ew Date() 縺ｫ縺ｯ隗ｦ繧後★ Date.now / performance.now 縺ｮ縺ｿ蛻ｶ蠕｡・・+  //    - useTimer.ts 縺ｮ繧ｿ繧､繝繧ｹ繧ｿ繝ｳ繝怜ｷｮ蛻・ｨ育ｮ暦ｼ・ate.now・・+  //    - useBreakGuard.ts 縺ｮ譛蟆上し繝ｳ繝励Ν髢馴囈繧ｬ繝ｼ繝会ｼ・erformance.now・・+  //    繧貞ｮ滓凾髢灘ｾ・ｩ溘↑縺励〒螳牙・繝ｻ豎ｺ螳夊ｫ也噪縺ｫ騾ｲ繧√ｋ縺溘ａ縺ｫ蛻ｩ逕ｨ縺吶ｋ縲・+  // --------------------------------------------------------------------------
++  const realDateNow = Date.now.bind(Date);
++  const realPerfNow = performance.now.bind(performance);
++  let clockOffsetMs = 0;
++
++  Date.now = () => realDateNow() + clockOffsetMs;
++  Object.defineProperty(performance, "now", {
++    configurable: true,
++    writable: true,
++    value: () => realPerfNow() + clockOffsetMs,
++  });
++
++  // --------------------------------------------------------------------------
++  // 2. Notification API 繧ｹ繧ｿ繝厄ｼ医・繝・ラ繝ｬ繧ｹ迺ｰ蠅・〒 Break Guard 騾夂衍縺瑚ｭｦ蜻翫ｒ蜃ｺ縺輔↑縺・ｈ縺・↓縺吶ｋ・・+  // --------------------------------------------------------------------------
++  class MockNotification {
++    static permission = "granted";
++    static async requestPermission() {
++      return "granted";
++    }
++    constructor(_title, _options) {
++      // 繝倥ャ繝峨Ξ繧ｹ謦ｮ蠖ｱ譎ゅ・ OS 騾夂衍繧帝√ｉ縺壼ｮ牙・縺ｫ繝弱・繧ｪ繝壹Ξ繝ｼ繧ｷ繝ｧ繝ｳ
++    }
++  }
++  try {
++    Object.defineProperty(window, "Notification", {
++      configurable: true,
++      writable: true,
++      value: MockNotification,
++    });
++  } catch {
++    // 荳頑嶌縺堺ｸ榊庄縺ｮ蝣ｴ蜷医・繧ｹ繧ｭ繝・・
++  }
++
++  // --------------------------------------------------------------------------
++  // 3. 繧､繝ｳ繝｡繝｢繝ｪ SQLite 繝・・繧ｿ繧ｹ繝医い・亥ｮ・DB 縺ｫ縺ｯ荳蛻・い繧ｯ繧ｻ繧ｹ縺励↑縺・ｼ・+  // --------------------------------------------------------------------------
++  const presets = seedData.presets.map((p) => ({ ...p }));
++  const sessions = seedData.sessions.map((s) => ({ ...s }));
++  let nextPresetId = presets.reduce((max, p) => Math.max(max, p.id), 0) + 1;
++  let nextSessionId = sessions.reduce((max, s) => Math.max(max, s.id), 0) + 1;
++
++  function sortPresets(list) {
++    return [...list].sort((a, b) => b.is_default - a.is_default || a.id - b.id);
++  }
++
++  function sortSessionsDesc(list) {
++    return [...list].sort((a, b) => {
++      if (a.started_at !== b.started_at) {
++        return a.started_at < b.started_at ? 1 : -1;
++      }
++      return b.id - a.id;
++    });
++  }
++
++  function handleSqlExecute(query, values = []) {
++    const normalized = String(query).replace(/\s+/g, " ").trim().toUpperCase();
++
++    if (
++      normalized.startsWith("PRAGMA") ||
++      normalized.startsWith("CREATE TABLE") ||
++      normalized.startsWith("CREATE INDEX")
++    ) {
++      return [0, 0];
++    }
++
++    if (normalized.startsWith("INSERT INTO PRESETS")) {
++      const id = nextPresetId++;
++      const nowStr = new Date().toISOString().slice(0, 19).replace("T", " ");
++      presets.push({
++        id,
++        name: String(values[0] ?? ""),
++        work_minutes: Number(values[1] ?? 25),
++        break_minutes: Number(values[2] ?? 5),
++        long_break_minutes: Number(values[3] ?? 15),
++        cycles: Number(values[4] ?? 4),
++        auto_start: Number(values[5] ?? 0),
++        sound_enabled: Number(values[6] ?? 1),
++        is_default: Number(values[7] ?? 0),
++        created_at: nowStr,
++        updated_at: nowStr,
++      });
++      return [1, id];
++    }
++
++    if (normalized.startsWith("UPDATE PRESETS")) {
++      const targetId = Number(values[7]);
++      const found = presets.find((p) => p.id === targetId);
++      if (!found) return [0, 0];
++      found.name = String(values[0] ?? found.name);
++      found.work_minutes = Number(values[1] ?? found.work_minutes);
++      found.break_minutes = Number(values[2] ?? found.break_minutes);
++      found.long_break_minutes = Number(values[3] ?? found.long_break_minutes);
++      found.cycles = Number(values[4] ?? found.cycles);
++      found.auto_start = Number(values[5] ?? found.auto_start);
++      found.sound_enabled = Number(values[6] ?? found.sound_enabled);
++      return [1, 0];
++    }
++
++    if (normalized.startsWith("DELETE FROM PRESETS")) {
++      const targetId = Number(values[0]);
++      const idx = presets.findIndex((p) => p.id === targetId);
++      if (idx >= 0) {
++        presets.splice(idx, 1);
++        return [1, 0];
++      }
++      return [0, 0];
++    }
++
++    if (normalized.startsWith("INSERT INTO SESSIONS")) {
++      const id = nextSessionId++;
++      const nowStr = new Date().toISOString().slice(0, 19).replace("T", " ");
++      sessions.push({
++        id,
++        preset_id: values[0] == null ? null : Number(values[0]),
++        preset_name_snapshot: String(values[1] ?? ""),
++        mode: String(values[2] ?? "work"),
++        started_at: String(values[3] ?? nowStr),
++        ended_at: String(values[4] ?? nowStr),
++        planned_seconds: Number(values[5] ?? 0),
++        actual_seconds: Number(values[6] ?? 0),
++        status: String(values[7] ?? "completed"),
++        category_tag: String(values[8] ?? ""),
++        memo: String(values[9] ?? ""),
++        created_at: nowStr,
++      });
++      return [1, id];
++    }
++
++    if (normalized.startsWith("DELETE FROM SESSIONS")) {
++      const targetId = Number(values[0]);
++      const idx = sessions.findIndex((s) => s.id === targetId);
++      if (idx >= 0) {
++        sessions.splice(idx, 1);
++        return [1, 0];
++      }
++      return [0, 0];
++    }
++
++    return [0, 0];
++  }
++
++  function handleSqlSelect(query, values = []) {
++    const normalized = String(query).replace(/\s+/g, " ").trim().toUpperCase();
++
++    if (normalized.includes("COUNT(*)") && normalized.includes("FROM PRESETS")) {
++      return [{ count: presets.length }];
++    }
++
++    if (normalized.includes("FROM PRESETS") && normalized.includes("WHERE ID =")) {
++      const targetId = Number(values[0]);
++      const found = presets.find((p) => p.id === targetId);
++      return found ? [{ ...found }] : [];
++    }
++
++    if (normalized.includes("FROM PRESETS")) {
++      return sortPresets(presets).map((p) => ({ ...p }));
++    }
++
++    if (normalized.includes("COALESCE(SUM(") && normalized.includes("FROM SESSIONS")) {
++      const start = String(values[0] ?? "");
++      const end = String(values[1] ?? "");
++      const inRange = sessions.filter(
++        (s) => s.started_at >= start && s.started_at < end
++      );
++
++      let totalWorkSeconds = 0;
++      let completedWorkCount = 0;
++      let totalBreakSeconds = 0;
++      let completedSessionsCount = 0;
++
++      for (const s of inRange) {
++        if (s.mode === "work") {
++          totalWorkSeconds += s.actual_seconds;
++          if (s.status === "completed") completedWorkCount += 1;
++        } else if (s.mode === "break" || s.mode === "long_break") {
++          totalBreakSeconds += s.actual_seconds;
++        }
++        if (s.status === "completed") {
++          completedSessionsCount += 1;
++        }
++      }
++
++      return [
++        {
++          total_work_seconds: totalWorkSeconds,
++          completed_work_count: completedWorkCount,
++          total_break_seconds: totalBreakSeconds,
++          completed_sessions_count: completedSessionsCount,
++        },
++      ];
++    }
++
++    if (
++      normalized.includes("FROM SESSIONS") &&
++      normalized.includes("WHERE STARTED_AT >=")
++    ) {
++      const start = String(values[0] ?? "");
++      const end = String(values[1] ?? "");
++      return sortSessionsDesc(
++        sessions.filter((s) => s.started_at >= start && s.started_at < end)
++      ).map((s) => ({ ...s }));
++    }
++
++    if (normalized.includes("FROM SESSIONS")) {
++      const limit = values.length > 0 ? Math.max(0, Number(values[0])) : 50;
++      return sortSessionsDesc(sessions)
++        .slice(0, limit)
++        .map((s) => ({ ...s }));
++    }
++
++    return [];
++  }
++
++  // --------------------------------------------------------------------------
++  // 4. Tauri v2 繧ｳ繝ｼ繝ｫ繝舌ャ繧ｯ・・う繝吶Φ繝医す繧ｹ繝・Β繝｢繝・け
++  // --------------------------------------------------------------------------
++  let nextCallbackId = 1;
++  let nextEventId = 1;
++  const callbacks = new Map();
++  /** @type {Map<string, Array<{ eventId: number, callbackId: number }>>} */
++  const eventListeners = new Map();
++
++  function transformCallback(callback, once = false) {
++    const id = nextCallbackId++;
++    callbacks.set(id, { callback, once });
++    return id;
++  }
++
++  function unregisterCallback(id) {
++    callbacks.delete(id);
++  }
++
++  function invokeCallback(callbackId, data) {
++    const entry = callbacks.get(callbackId);
++    if (!entry) return;
++    if (entry.once) {
++      callbacks.delete(callbackId);
++    }
++    entry.callback(data);
++  }
++
++  function unregisterEventListener(eventName, eventId) {
++    const list = eventListeners.get(eventName);
++    if (!list) return;
++    const next = list.filter((item) => item.eventId !== eventId);
++    if (next.length === 0) {
++      eventListeners.delete(eventName);
++    } else {
++      eventListeners.set(eventName, next);
++    }
++  }
++
++  function emitMockEvent(eventName, payload) {
++    const list = eventListeners.get(eventName);
++    if (!list) return 0;
++    let delivered = 0;
++    for (const item of [...list]) {
++      invokeCallback(item.callbackId, {
++        event: eventName,
++        id: item.eventId,
++        payload,
++      });
++      delivered += 1;
++    }
++    return delivered;
++  }
++
++  // --------------------------------------------------------------------------
++  // 5. Window API & Break Guard 繝｢繝九ち繝ｼ迥ｶ諷九Δ繝・け
++  // --------------------------------------------------------------------------
++  const mockMonitor = {
++    name: "Intervalis Virtual Display",
++    scaleFactor: 2,
++    position: { x: 0, y: 0 },
++    size: { width: 3840, height: 2160 },
++    workArea: {
++      position: { x: 0, y: 0 },
++      size: { width: 3840, height: 2080 },
++    },
++  };
++
++  const winState = {
++    width: 980,
++    height: 720,
++    x: 240,
++    y: 160,
++    decorated: true,
++    alwaysOnTop: false,
++    resizable: true,
++    maximized: false,
++  };
++
++  const monitorState = {
++    active: false,
++    intervalMs: null,
++  };
++
++  async function mockInvoke(cmd, args = {}) {
++    switch (cmd) {
++      // --- Event Plugin ---
++      case "plugin:event|listen": {
++        const eventName = String(args.event ?? "");
++        const callbackId = Number(args.handler);
++        const eventId = nextEventId++;
++        const list = eventListeners.get(eventName) ?? [];
++        list.push({ eventId, callbackId });
++        eventListeners.set(eventName, list);
++        return eventId;
++      }
++      case "plugin:event|unlisten": {
++        unregisterEventListener(String(args.event ?? ""), Number(args.eventId));
++        return null;
++      }
++      case "plugin:event|emit":
++      case "plugin:event|emit_to": {
++        emitMockEvent(String(args.event ?? ""), args.payload);
++        return null;
++      }
++
++      // --- SQLite Plugin ---
++      case "plugin:sql|load":
++        return args.db ?? "sqlite:intervalis.db";
++      case "plugin:sql|close":
++        return true;
++      case "plugin:sql|execute":
++        return handleSqlExecute(args.query, args.values);
++      case "plugin:sql|select":
++        return handleSqlSelect(args.query, args.values);
++
++      // --- Window API (useWindowMode.ts) ---
++      case "plugin:window|is_decorated":
++        return winState.decorated;
++      case "plugin:window|is_always_on_top":
++        return winState.alwaysOnTop;
++      case "plugin:window|is_resizable":
++        return winState.resizable;
++      case "plugin:window|is_maximized":
++        return winState.maximized;
++      case "plugin:window|scale_factor":
++        return 2;
++      case "plugin:window|inner_size":
++        return { width: winState.width * 2, height: winState.height * 2 };
++      case "plugin:window|outer_position":
++        return { x: winState.x, y: winState.y };
++      case "plugin:window|set_decorations":
++        winState.decorated = Boolean(args.value);
++        return null;
++      case "plugin:window|set_resizable":
++        winState.resizable = Boolean(args.value);
++        return null;
++      case "plugin:window|set_always_on_top":
++        winState.alwaysOnTop = Boolean(args.value);
++        return null;
++      case "plugin:window|set_min_size":
++        return null;
++      case "plugin:window|set_size": {
++        const val = args.value?.Logical ?? args.value?.Physical ?? args.value;
++        if (val && typeof val.width === "number" && typeof val.height === "number") {
++          const isPhysical = Boolean(args.value?.Physical);
++          winState.width = isPhysical ? Math.round(val.width / 2) : val.width;
++          winState.height = isPhysical ? Math.round(val.height / 2) : val.height;
++        }
++        return null;
++      }
++      case "plugin:window|set_position": {
++        const val = args.value?.Physical ?? args.value?.Logical ?? args.value;
++        if (val && typeof val.x === "number" && typeof val.y === "number") {
++          winState.x = val.x;
++          winState.y = val.y;
++        }
++        return null;
++      }
++      case "plugin:window|maximize":
++        winState.maximized = true;
++        return null;
++      case "plugin:window|unmaximize":
++        winState.maximized = false;
++        return null;
++      case "plugin:window|start_dragging":
++        return null;
++      case "plugin:window|available_monitors":
++        return [mockMonitor];
++      case "plugin:window|current_monitor":
++        return mockMonitor;
++
++      // --- Break Guard 繧ｫ繧ｹ繧ｿ繝繧ｳ繝槭Φ繝・(src-tauri/src/break_guard.rs) ---
++      case "start_break_guard_monitor":
++        monitorState.active = true;
++        monitorState.intervalMs = Number(args.intervalMs ?? 1000);
++        return null;
++      case "stop_break_guard_monitor":
++        monitorState.active = false;
++        monitorState.intervalMs = null;
++        return null;
++
++      // --- Notification Plugin ---
++      case "plugin:notification|is_permission_granted":
++        return true;
++
++      default:
++        return null;
++    }
++  }
++
++  // `@tauri-apps/api/core` 縺ｮ `isTauri()` 縺悟盾辣ｧ縺吶ｋ繝輔Λ繧ｰ
++  window.isTauri = true;
++
++  // `@tauri-apps/api/core` / `window` 縺悟盾辣ｧ縺吶ｋ Tauri v2 蜀・Κ繝悶Μ繝・ず
++  window.__TAURI_INTERNALS__ = {
++    metadata: {
++      currentWindow: { label: "main" },
++      currentWebview: { label: "main", windowLabel: "main" },
++    },
++    invoke: mockInvoke,
++    transformCallback,
++    unregisterCallback,
++    convertFileSrc: (filePath) => filePath,
++  };
++
++  // `@tauri-apps/api/event` 縺ｮ unlisten 蜃ｦ逅・′蜿ら・縺吶ｋ蜀・Κ繝悶Μ繝・ず
++  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
++    unregisterListener: unregisterEventListener,
++  };
++
++  // 謦ｮ蠖ｱ繧ｹ繧ｯ繝ｪ繝励ヨ・・laywright 蛛ｴ・峨°繧我ｻｮ諠ｳ繧ｯ繝ｭ繝・け騾ｲ陦後・繧､繝吶Φ繝域ｳｨ蜈･繧定｡後≧縺溘ａ縺ｮ繝・せ繝亥宛蠕｡蜿｣
++  window.__INTERVALIS_MOCK__ = {
++    advanceClock(ms) {
++      clockOffsetMs += Number(ms) || 0;
++      return Date.now();
++    },
++    emitEvent(eventName, payload) {
++      return emitMockEvent(eventName, payload);
++    },
++    getMonitorState() {
++      return { ...monitorState };
++    },
++  };
++}
++
++// ============================================================================
++// 繝悶Λ繧ｦ繧ｶ襍ｷ蜍輔・PNG 諠・ｱ隱ｭ縺ｿ蜿悶ｊ繝ｻ繝ｭ繧ｰ謨ｴ蠖｢繝倥Ν繝代・
++// ============================================================================
++
++async function launchBrowser() {
++  const candidates = [
++    { channel: "msedge", label: "Microsoft Edge" },
++    { channel: "chrome", label: "Google Chrome" },
++  ];
++  const failures = [];
++
++  for (const candidate of candidates) {
++    try {
++      const browser = await chromium.launch({
++        channel: candidate.channel,
++        headless: true,
++        args: ["--disable-gpu", "--no-first-run", "--disable-extensions"],
++      });
++      return { browser, browserLabel: candidate.label };
++    } catch (err) {
++      failures.push(
++        `${candidate.label} (channel: "${candidate.channel}"): ${
++          err instanceof Error ? err.message : String(err)
++        }`
++      );
++    }
++  }
++
++  throw new Error(
++    [
++      "繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ謦ｮ蠖ｱ縺ｫ蛻ｩ逕ｨ蜿ｯ閭ｽ縺ｪ繝倥ャ繝峨Ξ繧ｹ繝悶Λ繧ｦ繧ｶ・・icrosoft Edge / Google Chrome・峨ｒ襍ｷ蜍輔〒縺阪∪縺帙ｓ縺ｧ縺励◆縲・,
++      ...failures.map((line) => `  - ${line}`),
++    ].join("\n")
++  );
++}
++
++/**
++ * PNG 繝輔ぃ繧､繝ｫ蜈磯ｭ縺ｮ IHDR 繝√Ε繝ｳ繧ｯ・医ヰ繧､繝・16..23・峨°繧牙ｹ・・鬮倥＆繝斐け繧ｻ繝ｫ謨ｰ縺ｨ繝輔ぃ繧､繝ｫ繧ｵ繧､繧ｺ繧定ｪｭ縺ｿ蜿悶ｋ縲・+ */
++async function readPngMetrics(filePath) {
++  const buf = await fs.readFile(filePath);
++  const isPng = buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47;
++  return {
++    width: isPng ? buf.readUInt32BE(16) : 0,
++    height: isPng ? buf.readUInt32BE(20) : 0,
++    bytes: buf.length,
++  };
++}
++
++function formatSize(bytes) {
++  return `${(bytes / 1024).toFixed(1)} KB (${bytes.toLocaleString("en-US")} bytes)`;
++}
++
++function toDisplayPath(targetPath) {
++  return path.relative(PROJECT_ROOT, targetPath).split(path.sep).join("/");
++}
++
++/**
++ * 謖・ｮ壹ヵ繧｡繧､繝ｫ縺ｸ繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ繧呈聴蠖ｱ縺励￣NG 繝｡繝医Μ繧ｯ繧ｹ繧定ｿ斐☆縲・+ */
++async function captureShot(page, fileName, { fullPage = false, label }) {
++  const outPath = path.join(IMAGES_DIR, fileName);
++  await page.screenshot({
++    path: outPath,
++    type: "png",
++    fullPage,
++    animations: "allow",
++  });
++  const metrics = await readPngMetrics(outPath);
++  console.log(
++    `  笨・${fileName.padEnd(28)} | ${String(metrics.width).padStart(4)}x${String(
++      metrics.height
++    ).padEnd(4)} px | ${formatSize(metrics.bytes).padEnd(24)} | ${label}`
++  );
++  return { fileName, outPath, label, ...metrics };
++}
++
++// ============================================================================
++// 繝｡繧､繝ｳ謦ｮ蠖ｱ繝輔Ο繝ｼ
++// ============================================================================
++
++async function main() {
++  const startedAt = Date.now();
++  await fs.mkdir(IMAGES_DIR, { recursive: true });
++
++  console.log("=== Intervalis 繝峨く繝･繝｡繝ｳ繝育畑繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ閾ｪ蜍墓聴蠖ｱ ===");
++  console.log(`蜃ｺ蜉帛・     : ${toDisplayPath(IMAGES_DIR)}`);
++  console.log(`隗｣蜒丞ｺｦ蛟咲紫 : deviceScaleFactor = ${DEVICE_SCALE_FACTOR} (HiDPI)`);
++
++  // Vite 髢狗匱繧ｵ繝ｼ繝舌・繧・127.0.0.1 縺ｮ遨ｺ縺阪・繝ｼ繝医∈荳譎りｵｷ蜍包ｼ・ite.config.ts 縺ｮ蝗ｺ螳壹・繝ｼ繝・1420 繧剃ｸ頑嶌縺搾ｼ・+  const viteServer = await createServer({
++    root: PROJECT_ROOT,
++    server: {
++      host: "127.0.0.1",
++      port: 0,
++      strictPort: false,
++      hmr: false,
++    },
++    logLevel: "silent",
++  });
++
++  let browser = null;
++  let context = null;
++  const pageErrors = [];
++
++  try {
++    await viteServer.listen();
++    const address = viteServer.httpServer?.address();
++    if (!address || typeof address === "string") {
++      throw new Error("荳譎・Vite 繧ｵ繝ｼ繝舌・縺ｮ蠕・女繝昴・繝医ｒ蜿門ｾ励〒縺阪∪縺帙ｓ縺ｧ縺励◆縲・);
++    }
++    const baseUrl = `http://127.0.0.1:${address.port}`;
++    console.log(`繝ｭ繝ｼ繧ｫ繝ｫURL: ${baseUrl} (荳譎りｵｷ蜍輔・邨ゆｺ・凾縺ｫ閾ｪ蜍募●豁｢)`);
++
++    const launched = await launchBrowser();
++    browser = launched.browser;
++    console.log(`繝悶Λ繧ｦ繧ｶ   : ${launched.browserLabel} (headless / offline / zero OS permissions)`);
++    console.log("");
++
++    context = await browser.newContext({
++      viewport: NORMAL_VIEWPORT,
++      deviceScaleFactor: DEVICE_SCALE_FACTOR,
++      locale: "ja-JP",
++      timezoneId: "Asia/Tokyo",
++    });
++
++    const page = await context.newPage();
++
++    // 螳悟・繧ｪ繝輔Λ繧､繝ｳ譁ｹ驥・ 繝ｭ繝ｼ繧ｫ繝ｫ 127.0.0.1:<port> 莉･螟悶・ http/https 騾壻ｿ｡繧偵☆縺ｹ縺ｦ驕ｮ譁ｭ縺吶ｋ
++    await page.route("**/*", (route) => {
++      const url = route.request().url();
++      if (/^https?:\/\//i.test(url)) {
++        const isLocal = url === baseUrl || url.startsWith(`${baseUrl}/`);
++        if (!isLocal) {
++          console.warn(`[WARN] 繧ｪ繝輔Λ繧､繝ｳ譁ｹ驥昴↓繧医ｊ螟夜Κ騾壻ｿ｡繧帝・譁ｭ縺励∪縺励◆: ${url}`);
++          return route.abort();
++        }
++      }
++      return route.continue();
++    });
++
++    page.on("pageerror", (err) => {
++      pageErrors.push(err instanceof Error ? err.message : String(err));
++    });
++
++    // 繝倥ャ繝峨Ξ繧ｹ繝悶Λ繧ｦ繧ｶ蜀・□縺代↓ Tauri v2 霆ｽ驥上う繝ｳ繝｡繝｢繝ｪ繝｢繝・け繧呈ｳｨ蜈･・域悽逡ｪ繧ｳ繝ｼ繝臥┌螟画峩繝ｻ螳・DB 譛ｪ菴ｿ逕ｨ・・+    const seedData = buildSeedData();
++    await page.addInitScript(installTauriMock, seedData);
++
++    await page.goto(baseUrl, { waitUntil: "networkidle" });
++    await page.getByText("繝昴Δ繝峨・繝ｭ讓呎ｺ・).first().waitFor({ state: "visible", timeout: 15000 });
++    await page.getByText("25:00").waitFor({ state: "visible", timeout: 15000 });
++    await page.evaluate(async () => {
++      if (document.fonts && document.fonts.ready) {
++        await document.fonts.ready;
++      }
++    });
++
++    const results = [];
++
++    // ------------------------------------------------------------------------
++    // 1. 繧ｿ繧､繝槭・逕ｻ髱｢・磯壼ｸｸ蠕・ｩ滉ｸｭ・・ 980x720 + fullPage・域悽譌･縺ｮ險倬鹸繧ｹ繝医Μ繝・・縺ｾ縺ｧ蜿弱ａ繧具ｼ・+    // ------------------------------------------------------------------------
++    await page.evaluate(() => window.scrollTo(0, 0));
++    await page.getByRole("button", { name: "譛蜑埼擇繝溘ル繝｢繝ｼ繝峨∈蛻・崛", exact: true }).waitFor({ state: "visible" });
++    await page.getByText("譛ｬ譌･縺ｮ險倬鹸").waitFor({ state: "visible" });
++    await page.waitForTimeout(250);
++    results.push(
++      await captureShot(page, "timer.png", {
++        fullPage: true,
++        label: "繧ｿ繧､繝槭・逕ｻ髱｢・磯壼ｸｸ蠕・ｩ滉ｸｭ・・,
++      })
++    );
++
++    // ------------------------------------------------------------------------
++    // 2. 繝励Μ繧ｻ繝・ヨ菴懈・繝ｻ邱ｨ髮・Δ繝ｼ繝繝ｫ: 980x720
++    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "譁ｰ隕上・繝ｪ繧ｻ繝・ヨ", exact: true }).click();
++    await page.locator("#preset-modal-title").waitFor({ state: "visible" });
++    // 蜈･蜉帶ｬ・・轤ｹ貊・く繝｣繝ｬ繝・ヨ縺梧丐繧願ｾｼ縺ｾ縺ｪ縺・ｈ縺・ヵ繧ｩ繝ｼ繧ｫ繧ｹ繧貞､悶☆
++    await page.evaluate(() => {
++      if (document.activeElement instanceof HTMLElement) {
++        document.activeElement.blur();
++      }
++    });
++    await page.waitForTimeout(200);
++    results.push(
++      await captureShot(page, "preset_modal.png", {
++        fullPage: false,
++        label: "譁ｰ隕上・繝ｪ繧ｻ繝・ヨ菴懈・繝｢繝ｼ繝繝ｫ",
++      })
++    );
++    await page.getByRole("button", { name: "繧ｭ繝｣繝ｳ繧ｻ繝ｫ", exact: true }).click();
++    await page.locator("#preset-modal-title").waitFor({ state: "hidden" });
++
++    // ------------------------------------------------------------------------
++    // 3. 譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ磯壼ｸｸ陦ｨ遉ｺ・・ 290x76 隲也炊繧ｵ繧､繧ｺ・・80x152 迚ｩ逅・ｼ・+    //    菴懈･ｭ繧ｫ繧ｦ繝ｳ繝医ム繧ｦ繝ｳ繧・5 蛻・ｲ繧√※騾ｲ謐励ヰ繝ｼ縺瑚ｦ冶ｪ阪〒縺阪ｋ閾ｪ辟ｶ縺ｪ遞ｼ蜒咲憾諷九ｒ謦ｮ蠖ｱ縺吶ｋ
++    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "髢句ｧ・, exact: true }).click();
++    await page.getByRole("button", { name: "荳譎ょ●豁｢", exact: true }).waitFor({ state: "visible" });
++    await page.evaluate(() => window.__INTERVALIS_MOCK__.advanceClock(5 * 60 * 1000));
++    await page.waitForTimeout(300);
++
++    await page.getByRole("button", { name: "譛蜑埼擇繝溘ル繝｢繝ｼ繝峨∈蛻・崛", exact: true }).click();
++    await page.getByRole("button", { name: "騾壼ｸｸ繝｢繝ｼ繝峨∈謌ｻ繧・, exact: true }).waitFor({ state: "visible" });
++    await page.setViewportSize(MINI_VIEWPORT);
++    await page.waitForTimeout(350);
++    results.push(
++      await captureShot(page, "mini_mode.png", {
++        fullPage: false,
++        label: "譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ磯壼ｸｸ陦ｨ遉ｺ繝ｻ菴懈･ｭ荳ｭ・・,
++      })
++    );
++
++    // 騾壼ｸｸ繝｢繝ｼ繝峨∈蠕ｩ蟶ｰ縺励※繝ｪ繧ｻ繝・ヨ
++    await page.getByRole("button", { name: "騾壼ｸｸ繝｢繝ｼ繝峨∈謌ｻ繧・, exact: true }).click();
++    await page.setViewportSize(NORMAL_VIEWPORT);
++    await page.getByRole("button", { name: "繝ｪ繧ｻ繝・ヨ", exact: true }).waitFor({ state: "visible" });
++    await page.getByRole("button", { name: "繝ｪ繧ｻ繝・ヨ", exact: true }).click();
++
++    // ------------------------------------------------------------------------
++    // 4. 繧ｿ繧､繝槭・逕ｻ髱｢・井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・・ 980x720 + fullPage
++    //    謇矩・
++    //      a) 遏ｭ莨第・縺ｸ蛻・崛 竊・髢句ｧ具ｼ・0 遘堤幻莠医∈蜈･繧具ｼ・+    //      b) 莉ｮ諠ｳ繧ｯ繝ｭ繝・け繧・+12 遘帝ｲ繧√※迪ｶ莠域悄髢薙ｒ謚懊￠縲√訓C謫堺ｽ懊ぎ繝ｼ繝臥屮隕紋ｸｭ縲阪∈遘ｻ陦・+    //      c) 1 遘貞綾縺ｿ縺ｧ 10 蝗・`break-guard:idle-sample`・・dle_ms=150・峨ｒ豕ｨ蜈･縺励・+    //         繝ｪ繝ｼ繧ｭ繝ｼ繝舌こ繝・ヨ 0 -> 10 縺ｧ蜴ｳ譬ｼ繝｢繝ｼ繝芽・蜍穂ｸ譎ょ●豁｢繧堤匱蜍輔＆縺帙ｋ
++    //      d) 霑ｽ蜉縺ｧ idle_ms=2150 繧・1 蝗樣√ｊ縲√後≠縺ｨ 3 遘偵搾ｼ・ｲ謐励ヰ繝ｼ 43% 縺ｮ迥ｶ諷九〒蝗ｺ螳・+    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "遏ｭ莨第・", exact: true }).click();
++    await page.getByText("PC謫堺ｽ懊ぎ繝ｼ繝牙ｾ・ｩ滉ｸｭ").waitFor({ state: "visible" });
++    await page.getByRole("button", { name: "髢句ｧ・, exact: true }).click();
++    await page.getByText("PC謫堺ｽ懊ぎ繝ｼ繝臥幻莠井ｸｭ").waitFor({ state: "visible" });
++
++    // 10 遘帝幕蟋狗幻莠医ｒ騾夐℃縺輔○縺ｦ逶｣隕紋ｸｭ迥ｶ諷九↓縺吶ｋ
++    await page.evaluate(() => window.__INTERVALIS_MOCK__.advanceClock(12_000));
++    await page.getByText("PC謫堺ｽ懊ぎ繝ｼ繝臥屮隕紋ｸｭ").waitFor({ state: "visible", timeout: 5000 });
++
++    // 騾｣邯・PC 謫堺ｽ懶ｼ・dle_ms < 2000ms・峨ｒ 10 繧ｵ繝ｳ繝励Ν豬√＠霎ｼ縺ｿ縲・明蛟､ 10 蛻ｰ驕斐〒閾ｪ蜍穂ｸ譎ょ●豁｢繧堤匱蜍・+    await page.evaluate(() => {
++      for (let i = 0; i < 10; i += 1) {
++        const now = window.__INTERVALIS_MOCK__.advanceClock(1_000);
++        window.__INTERVALIS_MOCK__.emitEvent("break-guard:idle-sample", {
++          idle_ms: 150,
++          sampled_at_ms: now,
++        });
++      }
++    });
++    await page
++      .getByText("莨第・荳ｭ縺ｮPC謫堺ｽ懊ｒ讀懃衍縺励※荳譎ょ●豁｢縺励※縺・∪縺・)
++      .waitFor({ state: "visible", timeout: 5000 });
++
++    // 閾ｪ蜍募・髢九き繧ｦ繝ｳ繝医ム繧ｦ繝ｳ・・遘堤┌謫堺ｽ懶ｼ峨・騾比ｸｭ迥ｶ諷具ｼ医≠縺ｨ 3 遘偵・騾ｲ謐励ヰ繝ｼ 43%・峨ｒ蜀咲樟
++    await page.evaluate(() => {
++      const now = window.__INTERVALIS_MOCK__.advanceClock(250);
++      window.__INTERVALIS_MOCK__.emitEvent("break-guard:idle-sample", {
++        idle_ms: 2150,
++        sampled_at_ms: now,
++      });
++    });
++    await page.getByText("縺ゅ→ 3 遘・).waitFor({ state: "visible", timeout: 5000 });
++    await page.getByRole("button", { name: "莉雁屓縺ｮ莨第・縺縺題ｧ｣髯､", exact: true }).waitFor({ state: "visible" });
++    await page.getByRole("button", { name: "莨第・繧偵せ繧ｭ繝・・縺励※菴懈･ｭ縺ｸ", exact: true }).waitFor({ state: "visible" });
++
++    await page.evaluate(() => window.scrollTo(0, 0));
++    await page.waitForTimeout(350);
++    results.push(
++      await captureShot(page, "timer_break_guard.png", {
++        fullPage: true,
++        label: "繧ｿ繧､繝槭・逕ｻ髱｢・井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・・,
++      })
++    );
++
++    // ------------------------------------------------------------------------
++    // 5. 譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・・ 290x76 隲也炊繧ｵ繧､繧ｺ
++    //    4 縺ｮ閾ｪ蜍穂ｸ譎ょ●豁｢迥ｶ諷九・縺ｾ縺ｾ繝溘ル繝｢繝ｼ繝峨∈蛻・ｊ譖ｿ縺医※謦ｮ蠖ｱ縺吶ｋ
++    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "譛蜑埼擇繝溘ル繝｢繝ｼ繝峨∈蛻・崛", exact: true }).click();
++    await page.setViewportSize(MINI_VIEWPORT);
++    await page.getByText("蛛懈ｭ｢繝ｻ蜀埼幕縺ｾ縺ｧ 3s").waitFor({ state: "visible", timeout: 5000 });
++    await page.waitForTimeout(350);
++    results.push(
++      await captureShot(page, "mini_mode_break_guard.png", {
++        fullPage: false,
++        label: "譛蜑埼擇繝溘ル繝｢繝ｼ繝会ｼ井ｼ第・辟｡隕匁､懃衍繝ｻ閾ｪ蜍穂ｸ譎ょ●豁｢荳ｭ・・,
++      })
++    );
++
++    // 騾壼ｸｸ繝｢繝ｼ繝峨∈蠕ｩ蟶ｰ縺励∽ｽ懈･ｭ繝｢繝ｼ繝峨・蠕・ｩ溽憾諷九∈謌ｻ縺・+    await page.getByRole("button", { name: "騾壼ｸｸ繝｢繝ｼ繝峨∈謌ｻ繧・, exact: true }).click();
++    await page.setViewportSize(NORMAL_VIEWPORT);
++    await page.getByRole("button", { name: "繝ｪ繧ｻ繝・ヨ", exact: true }).waitFor({ state: "visible" });
++    await page.getByRole("button", { name: "繝ｪ繧ｻ繝・ヨ", exact: true }).click();
++    await page.getByRole("button", { name: "菴懈･ｭ", exact: true }).click();
++
++    // ------------------------------------------------------------------------
++    // 6. 螻･豁ｴ繝ｻ蛻・梵繧ｿ繝・ 980x720 + fullPage
++    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "螻･豁ｴ繝ｻ蛻・梵", exact: true }).click();
++    await page.getByText("譛ｬ譌･縺ｮ蜷郁ｨ井ｽ懈･ｭ譎る俣").waitFor({ state: "visible" });
++    await page.getByText("繧ｻ繝・す繝ｧ繝ｳ螻･豁ｴ").waitFor({ state: "visible" });
++    await page.evaluate(() => window.scrollTo(0, 0));
++    await page.waitForTimeout(250);
++    results.push(
++      await captureShot(page, "history.png", {
++        fullPage: true,
++        label: "螻･豁ｴ繝ｻ蛻・梵繧ｿ繝・,
++      })
++    );
++
++    // ------------------------------------------------------------------------
++    // 7. 險ｭ螳壹ち繝・ 980x720 + fullPage・井ｼ第・辟｡隕匁､懃衍・九御ｻ慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ縲阪∪縺ｧ蜈ｨ菴灘庶骭ｲ・・+    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "險ｭ螳・, exact: true }).click();
++    await page.getByText("繧ｵ繧ｦ繝ｳ繝芽ｨｭ螳夲ｼ・eb Audio API・・).waitFor({ state: "visible" });
++    await page.getByRole("button", { name: "莉慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ", exact: true }).waitFor({ state: "visible" });
++    await page.evaluate(() => window.scrollTo(0, 0));
++    await page.waitForTimeout(250);
++    results.push(
++      await captureShot(page, "settings.png", {
++        fullPage: true,
++        label: "險ｭ螳壹ち繝厄ｼ井ｼ第・辟｡隕匁､懃衍繧ｻ繧ｯ繧ｷ繝ｧ繝ｳ蜷ｫ繧蜈ｨ菴難ｼ・,
++      })
++    );
++
++    // ------------------------------------------------------------------------
++    // 8. 莨第・辟｡隕匁､懃衍縺ｮ莉慕ｵ・∩隗｣隱ｬ繝｢繝ｼ繝繝ｫ: 980x720
++    // ------------------------------------------------------------------------
++    await page.getByRole("button", { name: "莉慕ｵ・∩繧定ｩｳ縺励￥隕九ｋ", exact: true }).click();
++    await page.locator("#break-guard-help-title").waitFor({ state: "visible" });
++    await page.waitForTimeout(250);
++    results.push(
++      await captureShot(page, "break_guard_help_modal.png", {
++        fullPage: false,
++        label: "莨第・辟｡隕匁､懃衍縺ｮ莉慕ｵ・∩隗｣隱ｬ繝｢繝ｼ繝繝ｫ",
++      })
++    );
++
++    if (pageErrors.length > 0) {
++      throw new Error(
++        `謦ｮ蠖ｱ荳ｭ縺ｫ繝壹・繧ｸ蜀・ｾ句､悶′ ${pageErrors.length} 莉ｶ逋ｺ逕溘＠縺ｾ縺励◆:\n  - ${pageErrors.join("\n  - ")}`
++      );
++    }
++
++    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
++    console.log("");
++    console.log(`螳御ｺ・ ${results.length} 譫壹・繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ繧堤函謌舌＠縺ｾ縺励◆・亥・逅・凾髢・ ${elapsedSec} 遘抵ｼ峨Ａ);
++  } finally {
++    if (context) {
++      await context.close().catch(() => {});
++    }
++    if (browser) {
++      await browser.close().catch(() => {});
++    }
++    await viteServer.close().catch(() => {});
++  }
++}
++
++main().catch((err) => {
++  console.error(
++    `[ERROR] 繧ｹ繧ｯ繝ｪ繝ｼ繝ｳ繧ｷ繝ｧ繝・ヨ閾ｪ蜍墓聴蠖ｱ縺ｫ螟ｱ謨励＠縺ｾ縺励◆:\n${
++      err instanceof Error ? err.message : String(err)
++    }`
++  );
++  process.exit(1);
++});

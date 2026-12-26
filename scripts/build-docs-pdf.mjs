@@ -196,6 +196,16 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * CSS の `content: "..."` 文字列リテラルへ安全に埋め込むためのエスケープ処理。
+ */
+function escapeCssString(value) {
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r?\n/g, " ");
+}
+
 function unescapeHtmlEntities(value) {
   return String(value)
     .replace(/&quot;/g, '"')
@@ -806,6 +816,8 @@ function buildTocHtml({ spec, headings }) {
 function buildFullHtml({ spec, generatedAtJst, convertedDocs, headings }) {
   const coverHtml = buildCoverHtml({ spec, generatedAtJst, convertedDocs });
   const tocHtml = buildTocHtml({ spec, headings });
+  const cssHeaderText = escapeCssString(`Intervalis v${spec.appVersion}`);
+  const cssFooterTitle = escapeCssString(spec.documentTitle);
 
   const bodySectionsHtml = convertedDocs
     .map((doc, idx) => {
@@ -822,17 +834,65 @@ function buildFullHtml({ spec, generatedAtJst, convertedDocs, headings }) {
   <title>${escapeHtml(spec.documentTitle)}</title>
   <style>
     /* ======================================================================
-       ページ設定（A4 縦・タブレット/スマホでも文字が大きく読める控えめ余白）
+       ページ設定（A4 縦・CSS Paged Media のマージンボックスで 2 ページ目以降のみ
+       ヘッダー／フッター／ページ番号を描画し、表紙への見切れ・重なりを根本解消）
        ====================================================================== */
     @page {
       size: A4 portrait;
-      margin: 14mm 12mm 14mm 12mm;
+      margin: 15mm 12mm 15mm 12mm;
+
+      @top-right {
+        content: "${cssHeaderText}";
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+        font-size: 7.5pt;
+        color: #94a3b8;
+        vertical-align: bottom;
+        padding-bottom: 3.5mm;
+      }
+
+      @bottom-left {
+        content: "${cssFooterTitle}";
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+        vertical-align: top;
+        padding-top: 3.5mm;
+      }
+
+      @bottom-right {
+        content: counter(page) " / " counter(pages);
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+        vertical-align: top;
+        padding-top: 3.5mm;
+      }
     }
 
-    /* 表紙ページのみ余白 0 にしてフルブリード風レイアウト＋ヘッダー/フッター被りを抑止 */
+    /* 表紙（1 ページ目）はフルブリード（margin: 0）にし、全マージンボックスを無効化して
+       ヘッダー・フッター・ページ番号を一切表示しない */
     @page :first {
       size: A4 portrait;
       margin: 0;
+
+      @top-left {
+        content: none;
+      }
+      @top-center {
+        content: none;
+      }
+      @top-right {
+        content: none;
+      }
+      @bottom-left {
+        content: none;
+      }
+      @bottom-center {
+        content: none;
+      }
+      @bottom-right {
+        content: none;
+      }
     }
 
     * {
@@ -1706,19 +1766,10 @@ async function buildSinglePdf({ browser, spec, outputDir, docsRealDir, generated
     });
 
     const outputPdfPath = path.join(outputDir, spec.outputFileName);
-    const headerTemplate = `
-      <div style="width: 100%; font-family: 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif; font-size: 7.5pt; color: #94a3b8; padding: 0 12mm; text-align: right;">
-        Intervalis v${escapeHtml(spec.appVersion)}
-      </div>
-    `;
-    const footerTemplate = `
-      <div style="width: 100%; font-family: 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif; font-size: 7.5pt; color: #64748b; padding: 0 12mm; display: flex; justify-content: space-between; align-items: center;">
-        <span>${escapeHtml(spec.documentTitle)}</span>
-        <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
-      </div>
-    `;
 
-    // PDF しおり (outline)・タグ付き PDF (tagged)・ヘッダー/フッターを有効化して出力
+    // Playwright の displayHeaderFooter: true は @page :first { margin: 0 } を無視して
+    // 1 ページ目（表紙）にもヘッダー／フッターを強制描画し下端で見切れ・重なりを起こすため、
+    // displayHeaderFooter: false とし、CSS Paged Media の @page マージンボックスに一元化する。
     await page.pdf({
       path: outputPdfPath,
       format: "A4",
@@ -1726,15 +1777,7 @@ async function buildSinglePdf({ browser, spec, outputDir, docsRealDir, generated
       printBackground: true,
       outline: true,
       tagged: true,
-      displayHeaderFooter: true,
-      headerTemplate,
-      footerTemplate,
-      margin: {
-        top: "14mm",
-        bottom: "14mm",
-        left: "12mm",
-        right: "12mm",
-      },
+      displayHeaderFooter: false,
     });
 
     const pdfBuffer = await fs.readFile(outputPdfPath);
