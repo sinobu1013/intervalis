@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated PDF documentation (safety guard if output inside repo)
+intervalis-pdf/
+docs-pdf/

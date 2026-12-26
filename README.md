@@ -76,6 +76,7 @@ npm run tauri dev
 | `npm run tauri build` | 本番バイナリと Windows 向け NSIS インストーラーを生成（`src-tauri/target/release/bundle/nsis/` 配下に出力） |
 | `npm run dev` | Vite 開発サーバー単体の起動 |
 | `npm run preview` | ビルド済みフロントエンドの Vite プレビュー起動 |
+| `npm run docs:pdf` | `docs/` 配下のドキュメントから閲覧用 PDF 2 本を兄弟フォルダ `../intervalis-pdf` へ出力（`-- --only=user` / `-- --only=design` で片方のみ再生成可） |
 
 ### 推奨 IDE セットアップ
 
