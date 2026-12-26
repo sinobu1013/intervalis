@@ -1,6 +1,6 @@
 # 03. 画面遷移・画面仕様書
 
-対象実装: `src/App.tsx`, `src/features/timer/TimerView.tsx`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/useWindowMode.ts`, `src/features/presets/PresetBar.tsx`, `src/features/presets/PresetModal.tsx`, `src/features/history/HistoryView.tsx`, `src/features/history/TodaySummaryCards.tsx`, `src/features/history/SessionList.tsx`, `src/features/settings/SettingsView.tsx`, `src/features/settings/BreakGuardHelpModal.tsx`
+対象実装: `src/main.tsx`, `src/App.tsx`, `src/features/timer/TimerView.tsx`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/useWindowMode.ts`, `src/features/overlay/PhaseOverlayApp.tsx`, `src/features/overlay/PreCountdownToastApp.tsx`, `src/features/presets/PresetBar.tsx`, `src/features/presets/PresetModal.tsx`, `src/features/history/HistoryView.tsx`, `src/features/history/TodaySummaryCards.tsx`, `src/features/history/SessionList.tsx`, `src/features/settings/SettingsView.tsx`, `src/features/settings/BreakGuardHelpModal.tsx`
 
 ---
 
@@ -44,6 +44,16 @@ flowchart LR
     ModalCreate -->|"保存 / キャンセル / Escape / 背景クリック"| Timer
     ModalEdit -->|"保存 / 削除確定 / キャンセル / Escape / 背景クリック"| Timer
     ModalGuardHelp -->|"閉じる / Escape / 背景クリック"| Settings
+
+    subgraph SubWindows["独立軽量サブウィンドウ (main.tsx クエリ分岐 / App非起動)"]
+        PreToast["PreCountdownToastApp (?view=pre-countdown-toast / 320x104 非奪取)"]
+        PhaseOverlay["PhaseOverlayApp (?view=phase-overlay / マルチモニター全画面)"]
+    end
+
+    Root -->|"残り10秒到達"| PreToast
+    PreToast -->|"+5分延長 / × / 終了"| Root
+    Root -->|"フェーズ自然完了 / 設定テスト表示"| PhaseOverlay
+    PhaseOverlay -->|"1秒ガード後 クリック・Space・Enter / 自動クローズ / 緊急脱出"| Root
 
     History --> ScopeToday
     History --> ScopeRecent
@@ -121,6 +131,7 @@ flowchart LR
 | 円形 SVG プログレスリング | `timer.progress` (`0..1`) | `viewBox="0 0 276 276"`, `r=122`, `strokeWidth=7`。`strokeDashoffset = 2 * Math.PI * 122 * (1 - progress)` |
 | ステータスラベル | `timer.status`, `timer.mode`, `breakGuard.isAutoPaused` | 自動一時停止中: `操作検知・一時停止中`（`text-amber-300`）、`running`: `集中中` / `短休憩中` / `長休憩中`、`paused`: `一時停止中`、`idle`: `待機中` |
 | 休憩無視検知バナー／コントロール | `breakGuard` 全状態、`timer.status` | 休憩フェーズかつ `mode !== "off"` の間、状態に応じて以下の4形態を表示:<br>1. **自動一時停止中**: アンバー〜ローズ系バナーに「手を止めて自動再開まで：あと X 秒」ライブカウントダウン＋リアルタイムに伸びる再開進捗バー＋`今回の休憩だけ解除`＋`休憩をスキップして作業へ`（`timer.skip()`）。<br>2. **警告中**: アンバー系バナー＋`今回の休憩だけ解除`。<br>3. **一時解除（スヌーズ）中**: スレート系バナー＋右端に明確な `検知を再開する` ボタン（`unsnoozeCurrentBreak()`）。<br>4. **監視中／猶予中／待機中**: コンパクトな状態バー＋`今回だけ解除` ボタン（事前スヌーズ）。さらに監視中（猶予外・スヌーズ外・`!isAutoPaused`・`!isWarning`）で `activityScore > 0` のときは `操作を検知中 (score/threshold)` とアンバー色のスリムな **予兆ゲージ** を表示し、カード枠線も控えめなアンバー色へ変化。 |
+| 10秒前予告インジケータ | `preCountdownSeconds`, `timer.mode`, `timer.status` | `preCountdownSeconds !== null && timer.status === "running"` のときのみ控えめに表示（作業中：`まもなく休憩に入ります（あと X 秒）`＋`+5分延長` ボタン、休憩中：`まもなく作業を再開します（あと X 秒）`） |
 | カウントダウン時刻 | `formatCountdown(timer.remainingMs)` | `text-6xl sm:text-7xl font-semibold tabular-nums`（60分以上は `H:MM:SS`、未満は `MM:SS`） |
 | アクティブプリセット名バッジ | `activePreset.name` | `activePreset !== null` のとき表示（最大幅 `190px` 省略表示） |
 | カテゴリタグ入力欄 | `timer.categoryTag` | プレースホルダ `タグ（任意：開発・学習など）`、`maxLength={24}` |
@@ -238,6 +249,8 @@ flowchart LR
 | Windows トースト通知 | フェーズ終了時にデスクトップ通知を表示 | `settings.notificationsEnabled` | チェックボックス |
 | Windows トースト通知 | `テスト通知を送信` ボタン | 固定 | 常時表示 |
 | Windows トースト通知 | 通知テスト結果テキスト | `notifFeedback` | テスト実行後のみ表示（`送信中...` / `テスト通知を送信しました。` / `通知権限が許可されていないか、Tauri環境外で実行されています。`） |
+| 予告カウントダウン ＆ 全画面通知オーバーレイ | 10秒前予告設定群・テスト再生 | `preCountdownEnabled`・`preCountdownSoundEnabled`・`preCountdownSoundStyle`（`accent` / `tick`）＋`予告カウントダウン音をテスト再生` ボタン |
+| 予告カウントダウン ＆ 全画面通知オーバーレイ | 全画面オーバーレイ設定群・テスト表示 | `phaseOverlayEnabled`・`phaseOverlayTrigger`（`both` / `work_end_only` / `break_end_only`）・`phaseOverlayMultiMonitor`・`phaseOverlayAutoCloseSeconds`（`60` / `90` / `120` 秒）、およびテスト種別トグル（`作業終了（休憩開始）` / `休憩終了（作業再開）`）＋`全画面オーバーレイをテスト表示` ボタン（設定 OFF でも常時実行可能） |
 | 休憩無視検知（PC操作ガード） | `仕組みを詳しく見る` ボタン | 固定（見出し右横） | クリックで `BreakGuardHelpModal` を開く |
 | 休憩無視検知（PC操作ガード） | 動作モード3択ボタン | `settings.breakGuardMode` | `strict`（厳格モード（推奨）・初期値）/ `warn`（警告のみ）/ `off`（無効）。プライバシー説明文を併記 |
 | 休憩無視検知（PC操作ガード） | 検知感度3択ボタン | `settings.breakGuardSensitivity` | `high`（高感度・約6秒）/ `normal`（標準・約10秒・初期値）/ `low`（低感度・約16秒）。`breakGuardMode === "off"` のときは `disabled`＋減光。10秒開始猶予＋3秒再開猶予の補足文を併記 |
@@ -281,7 +294,8 @@ flowchart LR
 | --- | --- | --- |
 | 上端 2px 極細ゲージ | `breakGuard.activityScore`, `breakGuard.autoResumeRemainingMs` | 通常監視中の予兆検知時はアンバー色（`activityScore / threshold`）、自動一時停止中はエメラルド色（5秒再開進捗）の 2px 極細バーをウィンドウ上端にさりげなく表示 |
 | 縦型カラーインジケータバー | `timer.mode`, `breakGuard` | 左端に `h-9 w-1 rounded-full` のバーを表示。通常時はフェーズ色、休憩無視の自動停止中／警告中は `amber-400` へ切替（外枠・グロー・下端プログレスバーもアンバー／レッド系警告カラーへ切替、予兆検知時は外枠を控えめな `amber-500/45` へ） |
-| フェーズドット・ラベル・状態 | `timer.mode`, `timer.status`, `timer.currentCycle`, `timer.totalCycles`, `breakGuard` | 自動一時停止中: `rose-400` 点滅ドット＋`停止・再開まで Xs`（`tabular-nums`）。警告中: `amber-400` 点滅ドット＋`休憩中・警告`。通常時: フェーズ色ドット＋`作業`/`短休憩`/`長休憩`＋`一時停止`/`待機`/`解除中`/`{currentCycle}/{totalCycles}` |
+| フェーズドット・ラベル・状態 | `timer.mode`, `timer.status`, `timer.currentCycle`, `timer.totalCycles`, `breakGuard`, `preCountdownSeconds` | 自動一時停止中: `rose-400` 点滅ドット＋`停止・再開まで Xs`（`tabular-nums`）。警告中: `amber-400` 点滅ドット＋`休憩中・警告`。通常時: フェーズ色ドット＋`作業`/`短休憩`/`長休憩`＋`一時停止`/`待機`/残り10秒時は `あとXs`（`amber-300`）/`解除中`/`{currentCycle}/{totalCycles}` |
+| 作業 +5m 延長ボタン | `preCountdownSeconds !== null && timer.status === "running" && timer.mode === "work"` | 残り 10 秒以下の作業中のみ右側操作列へ表示（`data-no-drag="true"`）。押下で作業を +5 分延長 |
 | 残り時間 | `formatCountdown(timer.remainingMs)` | `text-[28px] font-semibold leading-none tabular-nums` で等幅表示 |
 | ガード往復トグルボタン (`Shield` / `ShieldOff`) | `isBreakMode && breakGuard.mode !== "off"` | 警告時に限らず休憩中かつガード有効であれば常時表示する `h-8 w-8` 非ドラッグボタン（`data-no-drag="true"`）。監視中: `Shield`、一時解除中: `ShieldOff`。ワンクリックで `breakGuard.toggleSnoozeCurrentBreak()` を実行 |
 | 再生 / 一時停止トグルボタン | `timer.status`, `hasActivePreset` | `running` 時は `Pause`（`slate-800`）、`idle`/`paused` 時は `Play`（フェーズ色 CTA）。`!hasActivePreset && status === "idle"` 時は `disabled` |
@@ -297,3 +311,26 @@ flowchart LR
 | 通常モードへ戻るボタンクリック | `!isTransitioning` | `windowMode.exitMiniMode()` で通常ウィンドウへ復帰 |
 | `Space` キー押下 | `!e.repeat`・修飾キーなし・フォーカス対象が `INPUT` / `TEXTAREA` / `SELECT` / `BUTTON` / `isContentEditable` 以外 | `e.preventDefault()` のうえ `idle`→`start()`、`running`→`pause()`、`paused`→`resume()` |
 | `Ctrl + Shift + M` 押下 | `!e.repeat`・フォーカス対象が入力欄以外（`App.tsx` で捕捉） | `e.preventDefault()` のうえ `windowMode.toggleWindowMode()` で通常モードへ復帰 |
+
+---
+
+### 3.7 `PhaseOverlayApp`（`src/features/overlay/PhaseOverlayApp.tsx`）
+
+- **起動条件**: `index.html?view=phase-overlay&monitor=<index>&kind=<work_ended|break_ended>&test=<0|1>` として各モニターの物理座標・物理サイズへ不透明ダーク基調のボーダレス全画面（最前面・タスクバー非表示）で展開。
+- **テーマ配色**:
+  - `work_ended`（作業終了・休憩開始の合図）: エメラルド／ティール系アクセント
+  - `break_ended`（休憩終了・作業再開の合図）: インディゴ／ブルー系アクセント
+- **表示要素**:
+  - 上部バー: ブランド名・ディスプレイ番号、テスト表示時の「テストプレビュー中」バッジ、右上の「操作がない場合、あと ○○ 秒で自動的に閉じます」カウント表示。
+  - 中央カード: 切替メッセージ、現在時刻（`HH:MM:SS`, `tabular-nums`）、次のフェーズ名・ステータス（`自動カウント中` / `待機中` / `一時停止中`）・時間（`MM:SS`）、プリセット名・サイクル数。
+  - 下部案内: 出現 1.0 秒間は「通知を表示中...」（通常クリック・`Space`・`Enter` 無効）、1.0 秒経過後に「画面のどこかをクリック（または Space / Enter）で閉じる」へ切替。最下部に小さく `緊急脱出: Ctrl + Shift + Alt + E / Esc 5回連打` を表示。
+
+---
+
+### 3.8 `PreCountdownToastApp`（`src/features/overlay/PreCountdownToastApp.tsx`）
+
+- **起動条件**: `index.html?view=pre-countdown-toast` としてプライマリモニター作業領域右下（論理サイズ `320×104`・余白 `16px`・`focused(false)` でフォーカス非奪取）に表示。
+- **表示要素・操作**:
+  - 上端 2px の 10 秒プログレスバー、フェーズ別タイトル（「まもなく休憩です」／「まもなく作業再開です」）、残り秒数（`あと X 秒`, `tabular-nums`）、次フェーズ名・プリセット名。
+  - 作業中（`canExtend === true`）は **「+5分延長」** ボタンを表示（押下で `pre-countdown:extend` を送信し、作業を +5 分延長して小窓を即クローズ）。
+  - 右上の `×` ボタンでタイマーを継続したまま小窓のみ閉じる。

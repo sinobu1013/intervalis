@@ -11,6 +11,10 @@ import { getModeLabel, type TimerController } from "./useTimer";
 interface MiniTimerViewProps {
   timer: TimerController;
   breakGuard: BreakGuardController;
+  /** 10 秒前予告カウントダウン残り秒数（非アクティブ時は null） */
+  preCountdownSeconds: number | null;
+  /** 実行中の作業フェーズを +5 分延長するコールバック */
+  onExtendWorkByFiveMinutes: () => void;
   hasActivePreset: boolean;
   isTransitioning: boolean;
   onExitMiniMode: () => void;
@@ -57,6 +61,8 @@ const MINI_MODE_THEME: Record<
 export function MiniTimerView({
   timer,
   breakGuard,
+  preCountdownSeconds,
+  onExtendWorkByFiveMinutes,
   hasActivePreset,
   isTransitioning,
   onExitMiniMode,
@@ -266,6 +272,10 @@ export function MiniTimerView({
                     <span className="text-amber-400/90">一時停止</span>
                   ) : timer.status === "idle" ? (
                     <span className="text-slate-500">待機</span>
+                  ) : preCountdownSeconds !== null ? (
+                    <span className="tabular-nums font-semibold text-amber-300">
+                      あと{preCountdownSeconds}s
+                    </span>
                   ) : canToggleGuard && breakGuard.isSnoozed ? (
                     <span className="text-slate-500">解除中</span>
                   ) : (
@@ -289,6 +299,22 @@ export function MiniTimerView({
 
         {/* Right: Action Controls (non-draggable) */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {/* 作業中の残り 10 秒以下では、ドラッグ領域と干渉しない +5m 延長ショートカットを控えめに表示 */}
+          {preCountdownSeconds !== null &&
+            timer.status === "running" &&
+            timer.mode === "work" && (
+              <button
+                type="button"
+                data-no-drag="true"
+                onClick={onExtendWorkByFiveMinutes}
+                aria-label="作業を5分延長する"
+                title="作業を5分延長する"
+                className="flex h-8 cursor-pointer items-center justify-center rounded-xl border border-indigo-400/50 bg-indigo-500/20 px-2 text-[11px] font-semibold tabular-nums text-indigo-100 transition-colors hover:bg-indigo-500/35"
+              >
+                +5m
+              </button>
+            )}
+
           {/* 休憩中かつガード有効時は、ドラッグ領域と干渉しないよう data-no-drag を付与して往復トグルを常時操作可能にする */}
           {canToggleGuard && (
             <button

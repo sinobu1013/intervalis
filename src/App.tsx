@@ -18,6 +18,7 @@ import {
 import { MiniTimerView } from "./features/timer/MiniTimerView";
 import { TimerView } from "./features/timer/TimerView";
 import { useBreakGuard } from "./features/timer/useBreakGuard";
+import { usePhaseOverlayController } from "./features/timer/usePhaseOverlayController";
 import { useTimer } from "./features/timer/useTimer";
 import { useWindowMode } from "./features/timer/useWindowMode";
 import { formatSummaryDurationJa } from "./lib/datetime";
@@ -152,17 +153,26 @@ export function App() {
     [presets, selectedPresetId],
   );
 
-  // Keep timer & break guard lifted at App root so switching tabs or window modes never interrupts monitoring
+  // タイマー・予告/オーバーレイ制御・休憩無視検知を App ルートにリフトアップし、
+  // タブ切替やミニモード移行でも監視・通知幕の制御が途切れないようにする。
+  // 一方向データフロー: useTimer -> usePhaseOverlayController -> useBreakGuard
   const timer = useTimer({
     activePreset,
     settings,
     onSessionRecorded: refreshHistory,
   });
 
+  const phaseOverlay = usePhaseOverlayController({
+    timer,
+    activePreset,
+    settings,
+  });
+
   const breakGuard = useBreakGuard({
     timer,
     activePreset,
     settings,
+    isPhaseOverlayOpen: phaseOverlay.isPhaseOverlayOpen,
   });
 
   const windowMode = useWindowMode();
@@ -260,6 +270,8 @@ export function App() {
       <MiniTimerView
         timer={timer}
         breakGuard={breakGuard}
+        preCountdownSeconds={phaseOverlay.preCountdownSeconds}
+        onExtendWorkByFiveMinutes={phaseOverlay.extendWorkByFiveMinutes}
         hasActivePreset={activePreset !== null}
         isTransitioning={windowMode.isTransitioning}
         onExitMiniMode={() => void windowMode.exitMiniMode()}
@@ -388,6 +400,8 @@ export function App() {
             activePreset={activePreset}
             timer={timer}
             breakGuard={breakGuard}
+            preCountdownSeconds={phaseOverlay.preCountdownSeconds}
+            onExtendWorkByFiveMinutes={phaseOverlay.extendWorkByFiveMinutes}
             todaySummary={todaySummary}
             todaySessions={todaySessions}
             onSelectPreset={handleSelectPreset}
@@ -412,6 +426,8 @@ export function App() {
           <SettingsView
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            onTestPhaseOverlay={phaseOverlay.openTestPhaseOverlay}
+            isPhaseOverlayOpen={phaseOverlay.isPhaseOverlayOpen}
           />
         )}
       </main>

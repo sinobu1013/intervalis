@@ -56,6 +56,31 @@ interface UseTimerOptions {
   onSessionRecorded: () => void | Promise<void>;
 }
 
+/**
+ * フェーズ自然完了（`remainingMs <= 0`）時に 1 回だけ発行されるイベントスナップショット。
+ * 全画面通知オーバーレイのコントローラが `completionSeq` で重複なく起動判定を行うために使用する。
+ */
+export interface PhaseCompletionEvent {
+  /** 完了イベントを一意に識別する単調増加連番 */
+  completionSeq: number;
+  /** 自然完了したフェーズ */
+  completedMode: TimerMode;
+  /** 遷移先の次フェーズ */
+  nextMode: TimerMode;
+  /** 次フェーズの予定秒数 */
+  nextPlannedSeconds: number;
+  /** 次フェーズのサイクル番号 */
+  nextCycle: number;
+  /** 総サイクル数 */
+  totalCycles: number;
+  /** 完了時点のプリセット名 */
+  presetName: string;
+  /** 次フェーズが自動開始されたか */
+  autoStartedNext: boolean;
+  /** 完了時刻（Unix ms） */
+  completedAtMs: number;
+}
+
 export interface TimerController {
   mode: TimerMode;
   status: TimerStatus;
@@ -68,12 +93,16 @@ export interface TimerController {
   progress: number;
   elapsedActiveSeconds: number;
   categoryTag: string;
+  /** 直近の自然完了イベント（スキップ・リセット・途中終了では更新されない） */
+  lastCompletion: PhaseCompletionEvent | null;
   setCategoryTag: (tag: string) => void;
   start: () => void;
   pause: () => void;
   resume: () => void;
   pauseByBreakGuard: () => void;
   resumeFromBreakGuard: () => void;
+  /** 作業実行中の現在フェーズを指定秒数（例: +300 秒）延長する。SQLite 記録は 1 連続セッションとして維持 */
+  extendCurrentPhase: (addSeconds: number) => boolean;
   reset: () => void;
   skip: () => void;
   finishEarly: () => Promise<void>;
@@ -98,6 +127,7 @@ export function useTimer({
   const [remainingMs, setRemainingMs] = useState<number>(initialDurationSec * 1000);
   const [elapsedActiveSeconds, setElapsedActiveSeconds] = useState<number>(0);
   const [categoryTag, setCategoryTag] = useState<string>("");
+  const [lastCompletion, setLastCompletion] = useState<PhaseCompletionEvent | null>(null);
 
   // Refs for timestamp-delta accuracy & fresh state inside interval/async handlers
   const targetEndRef = useRef<number | null>(null);
@@ -105,6 +135,7 @@ export function useTimer({
   const accumulatedActiveMsRef = useRef<number>(0);
   const sessionStartedAtRef = useRef<string | null>(null);
   const completingRef = useRef<boolean>(false);
+  const completionSeqRef = useRef<number>(0);
 
   const activePresetRef = useRef<Preset | null>(activePreset);
   const settingsRef = useRef<AppSettings>(settings);
@@ -243,17 +274,23 @@ export function useTimer({
         void notifyPhaseComplete(completedMode, next.mode, nextDurationMin);
       }
 
+      const nextDurationMs = nextDurationSec * 1000;
+      const autoStartedNext = Boolean(preset.auto_start);
+
+      modeRef.current = next.mode;
+      cycleRef.current = next.cycle;
+      plannedSecondsRef.current = nextDurationSec;
+      pausedByBreakGuardRef.current = false;
+      remainingMsRef.current = nextDurationMs;
+      statusRef.current = autoStartedNext ? "running" : "idle";
+
       setMode(next.mode);
       setCurrentCycle(next.cycle);
       setPlannedSeconds(nextDurationSec);
-      pausedByBreakGuardRef.current = false;
       setPausedByBreakGuard(false);
       setPhaseSessionId((id) => id + 1);
 
-      const nextDurationMs = nextDurationSec * 1000;
-      remainingMsRef.current = nextDurationMs;
-
-      if (Boolean(preset.auto_start)) {
+      if (autoStartedNext) {
         const now = Date.now();
         accumulatedActiveMsRef.current = 0;
         lastRunStartRef.current = now;
@@ -267,6 +304,20 @@ export function useTimer({
         setRemainingMs(nextDurationMs);
         setStatus("idle");
       }
+
+      // 自然完了時のみ連番付き完了イベントを発行し、オーバーレイ起動トリガーを確実かつ 1 回だけ発火させる
+      completionSeqRef.current += 1;
+      setLastCompletion({
+        completionSeq: completionSeqRef.current,
+        completedMode,
+        nextMode: next.mode,
+        nextPlannedSeconds: nextDurationSec,
+        nextCycle: next.cycle,
+        totalCycles: preset.cycles,
+        presetName: preset.name,
+        autoStartedNext,
+        completedAtMs: Date.now(),
+      });
     } finally {
       completingRef.current = false;
     }
@@ -376,6 +427,39 @@ export function useTimer({
     resumeInternal(true);
   }, [resumeInternal]);
 
+  /**
+   * 作業実行中の現在フェーズを指定秒数（例: +300 秒 = +5 分）だけ延長する。
+   * `sessionStartedAtRef`・`accumulatedActiveMsRef`・`lastRunStartRef`・`phaseSessionId` を維持したまま
+   * `targetEndRef` と `plannedSeconds` のみを加算することで、SQLite には 1 つの連続作業セッションとして
+   * 破綻なく記録される。
+   */
+  const extendCurrentPhase = useCallback((addSeconds: number): boolean => {
+    if (
+      modeRef.current !== "work" ||
+      statusRef.current !== "running" ||
+      targetEndRef.current === null ||
+      completingRef.current ||
+      !Number.isFinite(addSeconds) ||
+      addSeconds <= 0
+    ) {
+      return false;
+    }
+
+    const safeAddSeconds = Math.round(addSeconds);
+    const addMs = safeAddSeconds * 1000;
+    const nextTargetEnd = targetEndRef.current + addMs;
+    const nextPlanned = plannedSecondsRef.current + safeAddSeconds;
+    const nextRemaining = Math.max(0, nextTargetEnd - Date.now());
+
+    targetEndRef.current = nextTargetEnd;
+    plannedSecondsRef.current = nextPlanned;
+    remainingMsRef.current = nextRemaining;
+
+    setPlannedSeconds(nextPlanned);
+    setRemainingMs(nextRemaining);
+    return true;
+  }, []);
+
   const reset = useCallback(() => {
     const preset = activePresetRef.current;
     clearRunRefs();
@@ -470,12 +554,14 @@ export function useTimer({
     progress,
     elapsedActiveSeconds,
     categoryTag,
+    lastCompletion,
     setCategoryTag,
     start,
     pause,
     resume,
     pauseByBreakGuard,
     resumeFromBreakGuard,
+    extendCurrentPhase,
     reset,
     skip,
     finishEarly,

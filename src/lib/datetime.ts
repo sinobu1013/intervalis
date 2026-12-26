@@ -42,6 +42,13 @@ export function formatTimeHHMM(sqlDateTime: string): string {
   return timePart.slice(0, 5);
 }
 
+/**
+ * 全画面通知オーバーレイ等の現在時刻表示向けに、ローカル時刻を 'HH:MM:SS' 形式で返す。
+ */
+export function formatTimeHHMMSS(date: Date): string {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
 export function formatDateMMDD(sqlDateTime: string): string {
   const datePart = sqlDateTime.split(" ")[0];
   if (!datePart) return "";

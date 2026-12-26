@@ -61,3 +61,21 @@ export async function notifyBreakGuard(mode: "strict" | "warn"): Promise<void> {
     "休憩中のPC操作を検知しました。手を止めてリフレッシュしましょう。",
   );
 }
+
+/**
+ * フェーズ終了 10 秒前の予告デスクトップ通知を送信する。
+ */
+export async function notifyPreCountdown(mode: TimerMode): Promise<void> {
+  if (mode === "work") {
+    await sendDesktopNotification(
+      "Intervalis — まもなく休憩です（あと10秒）",
+      "作業終了まであと10秒です。キリの良いところで手を止める準備をしましょう。",
+    );
+    return;
+  }
+
+  await sendDesktopNotification(
+    "Intervalis — まもなく作業再開です（あと10秒）",
+    "休憩終了まであと10秒です。次の作業へ切り替える準備をしましょう。",
+  );
+}

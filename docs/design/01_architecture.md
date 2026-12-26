@@ -1,6 +1,6 @@
 # 01. システム構成・アーキテクチャ設計書
 
-対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP + 最前面ミニモード + 休憩無視検知システム)  
+対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP + 最前面ミニモード + 休憩無視検知システム + 10秒前予告カウントダウン＆マルチモニター全画面オーバーレイ)  
 識別子: `com.intervalis.app`
 
 ---
@@ -12,6 +12,11 @@
 ```mermaid
 flowchart TB
     subgraph FE["Frontend (React 19 + TypeScript / WebView2)"]
+        MainTsx["main.tsx (URLクエリ ?view= による軽量エントリ分岐)"]
+        subgraph SUBWIN["Subwindow Lightweight UI (App/DB/Timer 非起動)"]
+            PhaseOverlayApp["PhaseOverlayApp.tsx (全画面通知オーバーレイ)"]
+            PreToastApp["PreCountdownToastApp.tsx (10秒前予告小窓)"]
+        end
         subgraph UI["UI Layer (src/App.tsx, src/features/*)"]
             App["App.tsx (Tab/Mode Router / State Root)"]
             TimerView["TimerView.tsx (タイマー画面)"]
@@ -26,10 +31,11 @@ flowchart TB
         end
 
         subgraph HOOK["Hook / Domain Layer"]
-            UseTimer["useTimer.ts (タイムスタンプ差分タイマー)"]
-            UseBreakGuard["useBreakGuard.ts (イベント駆動休憩無視検知・予兆・再猶予)"]
+            UseTimer["useTimer.ts (タイムスタンプ差分タイマー・+5分延長・完了イベント)"]
+            UsePhaseOverlay["usePhaseOverlayController.ts (10秒前予告・全画面オーバーレイ制御)"]
+            UseBreakGuard["useBreakGuard.ts (イベント駆動休憩無視検知・オーバーレイ抑止連携)"]
             UseWindowMode["useWindowMode.ts (ウィンドウモード・位置制御)"]
-            Sound["sound.ts (Web Audio チャイム・警告音合成)"]
+            Sound["sound.ts (Web Audio チャイム・警告音・予告音合成)"]
             Notif["notification.ts (通知ラッパー)"]
             SettingsStore["settingsStorage.ts (設定永続化)"]
             DateTime["datetime.ts (ローカル日時変換)"]
@@ -44,9 +50,11 @@ flowchart TB
 
     subgraph TAURI["Tauri v2 Runtime (Rust / src-tauri)"]
         MainRs["src/main.rs (Windows Subsystem Entry)"]
-        LibRs["src/lib.rs (プラグイン・State・Command 登録)"]
+        LibRs["src/lib.rs (プラグイン・State・Command・on_window_event 登録)"]
         BreakGuardRs["src/break_guard.rs (BreakGuardMonitorState / 単一監視スレッド / Event配信)"]
-        Cap["capabilities/default.json (権限ゲート)"]
+        PhaseOverlayRs["src/phase_overlay.rs (マルチモニター物理座標生成・予告小窓・一括破棄)"]
+        Cap["capabilities/default.json (main 用権限ゲート)"]
+        CapOverlay["capabilities/overlay.json (サブウィンドウ最小権限ゲート)"]
         WinAPI["Tauri Core Window API (Always on Top / Size / Drag)"]
         SqlPlugin["tauri-plugin-sql (sqlite feature / sqlx-sqlite)"]
         NotifPlugin["tauri-plugin-notification (tauri-winrt-notification)"]
@@ -61,12 +69,17 @@ flowchart TB
         LocalStorage["WebView2 localStorage (intervalis_settings_v1 / intervalis_mini_position_v1)"]
     end
 
+    MainTsx --> App
+    MainTsx --> PhaseOverlayApp
+    MainTsx --> PreToastApp
+
     App --> TimerView
     App --> MiniTimerView
     App --> HistoryView
     App --> SettingsView
     App --> PresetModal
     App --> UseTimer
+    App --> UsePhaseOverlay
     App --> UseBreakGuard
     App --> UseWindowMode
     App --> SettingsStore
@@ -84,6 +97,10 @@ flowchart TB
     UseTimer --> Notif
     UseTimer --> SessionRepo
     UseTimer --> DateTime
+    UsePhaseOverlay --> UseTimer
+    UsePhaseOverlay --> Sound
+    UsePhaseOverlay --> Notif
+    UsePhaseOverlay --> DateTime
     UseBreakGuard --> UseTimer
     UseBreakGuard --> Sound
     UseBreakGuard --> Notif
@@ -98,11 +115,18 @@ flowchart TB
     UseWindowMode -->|"Tauri IPC"| Cap
     UseBreakGuard -->|"Tauri IPC (start/stop invoke)"| BreakGuardRs
     BreakGuardRs -->|"Tauri Event (break-guard:idle-sample)"| UseBreakGuard
+    UsePhaseOverlay -->|"Tauri IPC (open/close)"| PhaseOverlayRs
+    UsePhaseOverlay <-->|"Tauri Event (state/ready/dismiss/extend)"| PhaseOverlayApp
+    UsePhaseOverlay <-->|"Tauri Event (state/ready/extend/dismiss)"| PreToastApp
+    PhaseOverlayApp -->|"Minimal IPC (close/event)"| CapOverlay
+    PreToastApp -->|"Minimal IPC (close/event)"| CapOverlay
     MainRs --> LibRs
     LibRs --> BreakGuardRs
+    LibRs --> PhaseOverlayRs
     LibRs --> SqlPlugin
     LibRs --> NotifPlugin
     BreakGuardRs --> WinIdle
+    PhaseOverlayRs --> WinWM
     Cap --> WinAPI
     Cap --> SqlPlugin
     Cap --> NotifPlugin
@@ -177,23 +201,27 @@ flowchart TB
 
 | ファイルパス | 層 | 責務・主なエクスポート |
 | --- | --- | --- |
-| `src/main.tsx` | エントリ | `React.StrictMode` で `<App />` を `#root` にマウント、`index.css` 読み込み |
+| `src/main.tsx` | エントリ | URL クエリ `?view=` を判定し、`phase-overlay`→`<PhaseOverlayApp />`、`pre-countdown-toast`→`<PreCountdownToastApp />`、それ以外→`<App />` をマウント（サブウィンドウでの `<App />`・SQLite・タイマー多重起動を完全防止） |
 | `src/index.css` | スタイル | `@import "tailwindcss";`、`color-scheme: dark`、日本語対応フォントスタック、`.tabular-nums`、ダークスクロールバー定義 |
 | `src/vite-env.d.ts` | 型参照 | `/// <reference types="vite/client" />` |
-| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、通常↔ミニモード切替（`useWindowMode`・`Ctrl+Shift+M`・ヘッダーボタン）、初期 DB 読み込みと前回プリセット復元、`useTimer`・`useBreakGuard` のリフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
-| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `BreakGuardMode`, `BreakGuardSensitivity`, `AppTab`, `WindowMode`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
-| `src/lib/datetime.ts` | ユーティリティ | `formatLocalSqlDateTime`, `getLocalDateString`, `getLocalDateRangeForToday`, `formatTimeHHMM`, `formatDateMMDD`, `formatDurationJa`, `formatSummaryDurationJa`, `formatCountdown` |
+| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、通常↔ミニモード切替（`useWindowMode`・`Ctrl+Shift+M`・ヘッダーボタン）、初期 DB 読み込みと前回プリセット復元、`useTimer` → `usePhaseOverlayController` → `useBreakGuard` の一方向リフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
+| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `BreakGuardMode`, `BreakGuardSensitivity`, `PhaseOverlayTrigger`, `PreCountdownSoundStyle`, `PhaseOverlayKind`, `AppTab`, `WindowMode`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
+| `src/lib/datetime.ts` | ユーティリティ | `formatLocalSqlDateTime`, `getLocalDateString`, `getLocalDateRangeForToday`, `formatTimeHHMM`, `formatTimeHHMMSS`, `formatDateMMDD`, `formatDurationJa`, `formatSummaryDurationJa`, `formatCountdown` |
 | `src/lib/db/connection.ts` | Repository 基盤 | `getDb()` シングルトン初期化（`sqlite:intervalis.db` 接続、`PRAGMA foreign_keys = ON`、`presets`/`sessions` テーブル作成、`idx_sessions_started_at` 作成、初期プリセット2件シード） |
 | `src/lib/db/presetRepository.ts` | Repository | `presets` テーブルの CRUD：`getAllPresets`, `getPresetById`, `createPreset`, `updatePreset`, `deletePreset` |
 | `src/lib/db/sessionRepository.ts` | Repository | `sessions` テーブルの CRUD・集計：`createSession`, `getSessionsByDateRange`, `getTodaySessions`, `getRecentSessions`, `getTodaySummary`, `deleteSession` |
 | `src/lib/db/index.ts` | Repository バレル | `connection.ts`, `presetRepository.ts`, `sessionRepository.ts` の全公開関数を再エクスポート |
-| `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、手動一時停止と自動一時停止（`pausedByBreakGuard`）の分離、フェーズ境界ID（`phaseSessionId`）、フェーズ/サイクル遷移、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
-| `src/features/timer/useBreakGuard.ts` | Hook / ドメイン | イベント駆動の休憩無視検知システム（`break-guard:idle-sample` 購読、Rust 監視コマンド制御、動的間隔切替 `1000ms`/`250ms`、10秒開始猶予＋3秒再猶予、リーキーバケットスコア制、厳格モード自動停止＆ライブカウントダウン付き5秒無操作自動再開、警告モード30秒クールダウン、往復スヌーズトグル） |
+| `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、手動一時停止と自動一時停止（`pausedByBreakGuard`）の分離、フェーズ境界ID（`phaseSessionId`）、作業中の `+5分延長`（`extendCurrentPhase`・単一連続セッション記録）、自然完了イベント（`lastCompletion`）、フェーズ/サイクル遷移、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
+| `src/features/timer/usePhaseOverlayController.ts` | Hook / ドメイン | 10秒前予告カウントダウン（音声 `accent`/`tick`・重複再生防止・トースト通知・非奪取小窓・+5分延長）および全画面通知オーバーレイ（自然完了トリガー判定・テスト表示・1.0秒誤クリック防止ガード・自動クローズ安全装置・緊急脱出・全モニター状態同期）の一元制御 |
+| `src/features/timer/useBreakGuard.ts` | Hook / ドメイン | イベント駆動の休憩無視検知システム（`break-guard:idle-sample` 購読、Rust 監視コマンド制御、動的間隔切替 `1000ms`/`250ms`、10秒開始猶予＋3秒再猶予、全画面オーバーレイ表示中の一時抑止＆閉鎖後3秒再猶予バトンタッチ、リーキーバケットスコア制、厳格モード自動停止＆ライブカウントダウン付き5秒無操作自動再開、警告モード30秒クールダウン、往復スヌーズトグル） |
 | `src/features/timer/useWindowMode.ts` | Hook / ドメイン | Tauri v2 ウィンドウモード切替（通常↔最前面ミニ 290×76px）、最大化状態の解除/復元、フレーム非表示・サイズ/最小サイズ制御、`localStorage` (`intervalis_mini_position_v1`) へのミニ位置記憶とマルチモニター安全範囲検証、起動・リロード時の通常モード安全復旧 |
-| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、上端 2px 予兆／再開進捗バー、自動停止中の `停止・再開まで Xs` 表示、休憩中常時操作可能な `Shield`/`ShieldOff` 往復トグル、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
-| `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム・控えめな休憩警告音合成（`unlockAudioContext`, `playChime`、3音色 `soft`/`bright`/`gentle`・`break_guard_alert`・音量制御） |
-| `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`, `notifyBreakGuard`） |
-| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、休憩無視検知コントロール（事前スヌーズバー・アンバー色予兆ゲージ・ライブカウントダウン＆進捗バー＆休憩スキップ付き自動停止バナー・警告バナー・検知再開ボタン付きスヌーズバナー）、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
+| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、上端 2px 予兆／再開進捗バー、残り10秒予告表示＆作業中 `+5m` 延長ボタン、自動停止中の `停止・再開まで Xs` 表示、休憩中常時操作可能な `Shield`/`ShieldOff` 往復トグル、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
+| `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム・休憩警告音・10秒前予告音 3 種（`pre_countdown_notice` / `pre_countdown_tick` / `pre_countdown_final`）およびテストプレビュー（`playPreCountdownPreview`）合成 |
+| `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`, `notifyBreakGuard`, `notifyPreCountdown`） |
+| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、休憩無視検知コントロール、残り10秒予告インジケータ（作業中 `+5分延長` ショートカット付き）、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
+| `src/features/overlay/overlayEvents.ts` | ドメイン (IPC契約) | メインウィンドウとオーバーレイ／予告小窓間で送受信する Tauri イベント名定数とペイロード型定義 |
+| `src/features/overlay/PhaseOverlayApp.tsx` | UI (全画面通知幕) | マルチモニター全画面最前面通知オーバーレイ専用軽量 UI（作業終了エメラルド／休憩終了インディゴ配色、現在時刻・次フェーズ時間・プリセット/サイクル表示、テストプレビューバッジ、1.0秒誤クリック防止ガード、1クリック／`Space`/`Enter` 全モニター一括クローズ、自動クローズ残秒表示、緊急脱出 `Ctrl+Shift+Alt+E` / `Esc` 5回連打） |
+| `src/features/overlay/PreCountdownToastApp.tsx` | UI (10秒前予告小窓) | プライマリモニター右下（320×104px・フォーカス非奪取）に表示する 10 秒前予告小窓（プログレスバー・残り秒数・次フェーズ名・作業中 `+5分延長` ボタン・`×` 閉じるボタン） |
 | `src/features/presets/PresetBar.tsx` | UI (プリセット) | プリセット一覧のワンクリック切替チップ、自動開始/音アイコン、編集ボタン、`+ 新規プリセット` ボタン |
 | `src/features/presets/PresetModal.tsx` | UI (モーダル) | プリセットの新規作成・編集・2段階確認付き削除モーダル、入力バリデーション、`Escape` キー閉じる制御 |
 | `src/features/history/HistoryView.tsx` | UI (履歴・分析) | `TodaySummaryCards`・Step 3 ウィジェット差し込みスロット・`本日`/`最近の履歴` 切替・`SessionList` の統合画面 |
@@ -211,9 +239,11 @@ flowchart TB
 | `src-tauri/build.rs` | ビルドスクリプト | `tauri_build::build()` 実行 |
 | `src-tauri/tauri.conf.json` | Tauri 設定 | アプリ名・Identifier・ウィンドウサイズ・ビルドコマンド・バンドルアイコン定義 |
 | `src-tauri/capabilities/default.json` | 権限設定 | メインウィンドウ（`"main"`）に付与する Tauri v2 プラグイン権限一覧 |
+| `src-tauri/capabilities/overlay.json` | 権限設定 | サブウィンドウ（`"phase-overlay-*"`, `"pre-countdown-toast"`）専用の最小権限設定（イベント送受信のみ・SQLite/通知/ウィンドウ操作不可） |
 | `src-tauri/src/main.rs` | Rust バイナリ入口 | リリース時コンソール非表示属性設定、`intervalis_lib::run()` 呼び出し |
-| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `tauri::Builder::default()` に `BreakGuardMonitorState` 状態管理、SQL・Notification プラグイン、および `break_guard` 配下の 3 コマンド（`get_idle_time_ms`, `start_break_guard_monitor`, `stop_break_guard_monitor`）を登録してアプリを起動 |
+| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `BreakGuardMonitorState` 状態管理、SQL・Notification プラグイン、`on_window_event` によるメイン終了時ゾンビウィンドウ自動破棄・オーバーレイ個別終了時の全モニター整合、および `break_guard`（3件）・`phase_overlay`（4件）コマンド登録 |
 | `src-tauri/src/break_guard.rs` | Rust 監視モジュール | `BreakGuardMonitorState`（`Arc<AtomicBool>`・`Arc<AtomicU64>` クランプ `200..=5000ms`・`Condvar` による CPU 0% 待機と即時起床・単一バックグラウンドスレッド）、Win32 `GetLastInputInfo` + `GetTickCount().wrapping_sub` によるアイドル時間算出、`break-guard:idle-sample` イベント配信、3 つの Tauri コマンド実装 |
+| `src-tauri/src/phase_overlay.rs` | Rust ウィンドウ管理 | マルチモニター物理座標配置（`visible(false) -> set_position(Physical) -> set_size(Physical) -> show()`）による全画面ボーダレス通知幕（`open_phase_overlays` / `close_phase_overlays`）と、プライマリ作業領域右下へのフォーカス非奪取 10 秒前予告小窓（`open_pre_countdown_toast` / `close_pre_countdown_toast`）、および一括破棄ヘルパー実装（Windows WebView2 デッドロック回避のため全コマンド `async fn`） |
 | `src-tauri/icons/*` | アセット | Windows（`.ico` / StoreLogo / SquareLogo）・macOS（`.icns`）・PNG アプリアイコン群 |
 
 ---
@@ -243,11 +273,15 @@ flowchart TB
 - `.manage(break_guard::BreakGuardMonitorState::new())`: 休憩無視検知の単一バックグラウンド監視スレッドを管理する Tauri State を登録。
 - `.plugin(tauri_plugin_sql::Builder::default().build())`: SQLite プラグインを登録（`Cargo.toml` で `features = ["sqlite"]` を有効化）。
 - `.plugin(tauri_plugin_notification::init())`: OS ネイティブ通知プラグインを登録。
-- `.invoke_handler(tauri::generate_handler![break_guard::get_idle_time_ms, break_guard::start_break_guard_monitor, break_guard::stop_break_guard_monitor])`:
-  - `get_idle_time_ms() -> Result<u64, String>`: 既存の単発取得コマンド（互換維持）。
-  - `start_break_guard_monitor(interval_ms: u64) -> Result<(), String>`: 単一バックグラウンド監視スレッドを起動・開始（稼働中なら `200..=5000ms` でクランプして間隔を即時更新）。指定間隔ごとに `break-guard:idle-sample` イベント（`BreakGuardIdleSample { idle_ms, sampled_at_ms }`）をフロントエンドへ配信する。
-  - `stop_break_guard_monitor()`: バックグラウンド監視を停止し、`Condvar::wait` による CPU 消費ゼロの待機状態へ戻す。
-  - Windows 環境では `#[cfg(target_os = "windows")]` ガード下で `windows-sys` の `GetLastInputInfo` と `GetTickCount()` のみを呼び出し、`now.wrapping_sub(last_input.dwTime) as u64` で 49.7 日稼働時の `u32` オーバーフローにも安全に対応。キーボードフックやキー種別・ウィンドウ情報の取得は一切行わず、非 Windows 環境でもコンパイルが通る `Err(...)` フォールバックを維持する。
+- `.on_window_event(...)`:
+  - `"main"` ウィンドウの `CloseRequested` / `Destroyed` 時に `phase_overlay::destroy_all_subwindows(...)` を呼び出し、通知幕・予告小窓のゾンビウィンドウ残留を防止。
+  - `phase-overlay-*` の `CloseRequested`（`Alt+F4` 等）時も全モニターのオーバーレイを一括破棄し、`"main"` へ `phase-overlay:closed` を通知。
+- `.invoke_handler(tauri::generate_handler![...])`:
+  - `break_guard::get_idle_time_ms`, `break_guard::start_break_guard_monitor`, `break_guard::stop_break_guard_monitor`: 休憩無視検知バックグラウンド監視コマンド（Windows 専用 `GetLastInputInfo` + `GetTickCount().wrapping_sub`、フック不使用）。
+  - `phase_overlay::open_phase_overlays(all_monitors, kind, is_test) -> Result<usize, String>`: 既存オーバーレイ破棄後、対象モニターへ異 DPI 安全順序（`visible(false)` → `set_position(Physical)` → `set_size(Physical)` → `show()`）で不透明ボーダレス全画面ウィンドウを生成（`async fn`）。
+  - `phase_overlay::close_phase_overlays() -> Result<(), String>`: 全 `phase-overlay-*` を即時破棄し、`"main"` へ `phase-overlay:closed` を通知（`async fn`）。
+  - `phase_overlay::open_pre_countdown_toast() -> Result<(), String>`: プライマリモニターの作業領域右下（タスクバー非重複）へ `focused(false)` で 320×104 予告小窓を生成（`async fn`）。
+  - `phase_overlay::close_pre_countdown_toast() -> Result<(), String>`: 予告小窓を破棄し、`"main"` へ `pre-countdown:closed` を通知（`async fn`）。
 
 ### 4.3 `src-tauri/capabilities/default.json` の権限一覧
 対象ウィンドウ: `windows: ["main"]` / 識別子: `"default"`
@@ -279,6 +313,18 @@ flowchart TB
 | `sql:allow-execute` | `tauri-plugin-sql` | `db.execute(...)` による `PRAGMA` / `CREATE TABLE` / `CREATE INDEX` / `INSERT` / `UPDATE` / `DELETE` の実行。**`sql:default` には含まれないため明示追加が必須** |
 | `sql:allow-close` | `tauri-plugin-sql` | `db.close()` による接続クローズ許可 |
 | `notification:default` | `tauri-plugin-notification` | `isPermissionGranted`・`requestPermission`・`sendNotification` の実行（`notification.ts`） |
+
+### 4.4 `src-tauri/capabilities/overlay.json` の最小権限一覧
+対象ウィンドウ: `windows: ["phase-overlay-*", "pre-countdown-toast"]` / 識別子: `"overlay"`  
+※ メイン用の `default.json` には追加せず、サブウィンドウへは SQLite・通知・ウィンドウ操作 API を一切付与しない最小権限設計としている。
+
+| 権限識別子 | 対象プラグイン | 許可される操作と利用箇所 |
+| --- | --- | --- |
+| `core:event:allow-listen` | Tauri Core Event | `phase-overlay:state` / `pre-countdown:state` の購読 |
+| `core:event:allow-unlisten` | Tauri Core Event | アンマウント時のイベント購読解除 |
+| `core:event:allow-emit` | Tauri Core Event | Tauri イベント配信 |
+| `core:event:allow-emit-to` | Tauri Core Event | メインウィンドウへの `ready` / `dismiss` / `extend` 通知 |
+| （アプリ定義コマンド） | `lib.rs` `invoke_handler` | `close_phase_overlays` / `close_pre_countdown_toast` の呼び出し |
 
 ---
 

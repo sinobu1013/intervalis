@@ -3,10 +3,17 @@ import type {
   BreakGuardMode,
   BreakGuardSensitivity,
   ChimeType,
+  PhaseOverlayTrigger,
+  PreCountdownSoundStyle,
 } from "../../types";
 
 const STORAGE_KEY = "intervalis_settings_v1";
 
+/**
+ * アプリ設定の既定値。
+ * 既存ユーザーの localStorage に新設項目が存在しない場合も、loadSettings() で
+ * 1 項目ずつフォールバックすることで後方互換性を維持する。
+ */
 export const DEFAULT_SETTINGS: AppSettings = {
   volume: 0.6,
   notificationsEnabled: true,
@@ -15,6 +22,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastSelectedPresetId: null,
   breakGuardMode: "strict",
   breakGuardSensitivity: "normal",
+  preCountdownEnabled: true,
+  preCountdownSoundEnabled: true,
+  preCountdownSoundStyle: "accent",
+  phaseOverlayEnabled: true,
+  phaseOverlayTrigger: "both",
+  phaseOverlayMultiMonitor: true,
+  phaseOverlayAutoCloseSeconds: 90,
 };
 
 function isValidChimeType(value: unknown): value is ChimeType {
@@ -29,6 +43,27 @@ function isValidBreakGuardSensitivity(
   value: unknown,
 ): value is BreakGuardSensitivity {
   return value === "high" || value === "normal" || value === "low";
+}
+
+function isValidPreCountdownSoundStyle(
+  value: unknown,
+): value is PreCountdownSoundStyle {
+  return value === "accent" || value === "tick";
+}
+
+function isValidPhaseOverlayTrigger(
+  value: unknown,
+): value is PhaseOverlayTrigger {
+  return (
+    value === "both" ||
+    value === "work_end_only" ||
+    value === "break_end_only"
+  );
+}
+
+/** 自動クローズ安全装置の選択可能秒数（60 / 90 / 120 秒）のみを許可し、異常値による固着を防ぐ */
+function isValidAutoCloseSeconds(value: unknown): value is number {
+  return value === 60 || value === 90 || value === 120;
 }
 
 export function loadSettings(): AppSettings {
@@ -68,6 +103,37 @@ export function loadSettings(): AppSettings {
       )
         ? parsed.breakGuardSensitivity
         : DEFAULT_SETTINGS.breakGuardSensitivity,
+      preCountdownEnabled:
+        typeof parsed.preCountdownEnabled === "boolean"
+          ? parsed.preCountdownEnabled
+          : DEFAULT_SETTINGS.preCountdownEnabled,
+      preCountdownSoundEnabled:
+        typeof parsed.preCountdownSoundEnabled === "boolean"
+          ? parsed.preCountdownSoundEnabled
+          : DEFAULT_SETTINGS.preCountdownSoundEnabled,
+      preCountdownSoundStyle: isValidPreCountdownSoundStyle(
+        parsed.preCountdownSoundStyle,
+      )
+        ? parsed.preCountdownSoundStyle
+        : DEFAULT_SETTINGS.preCountdownSoundStyle,
+      phaseOverlayEnabled:
+        typeof parsed.phaseOverlayEnabled === "boolean"
+          ? parsed.phaseOverlayEnabled
+          : DEFAULT_SETTINGS.phaseOverlayEnabled,
+      phaseOverlayTrigger: isValidPhaseOverlayTrigger(
+        parsed.phaseOverlayTrigger,
+      )
+        ? parsed.phaseOverlayTrigger
+        : DEFAULT_SETTINGS.phaseOverlayTrigger,
+      phaseOverlayMultiMonitor:
+        typeof parsed.phaseOverlayMultiMonitor === "boolean"
+          ? parsed.phaseOverlayMultiMonitor
+          : DEFAULT_SETTINGS.phaseOverlayMultiMonitor,
+      phaseOverlayAutoCloseSeconds: isValidAutoCloseSeconds(
+        parsed.phaseOverlayAutoCloseSeconds,
+      )
+        ? parsed.phaseOverlayAutoCloseSeconds
+        : DEFAULT_SETTINGS.phaseOverlayAutoCloseSeconds,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

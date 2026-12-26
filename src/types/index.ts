@@ -10,6 +10,15 @@ export type BreakGuardMode = "strict" | "warn" | "off";
 
 export type BreakGuardSensitivity = "high" | "normal" | "low";
 
+/** 全画面通知オーバーレイを表示するフェーズ終了トリガー設定 */
+export type PhaseOverlayTrigger = "both" | "work_end_only" | "break_end_only";
+
+/** 10秒前予告カウントダウン時の合成音スタイル */
+export type PreCountdownSoundStyle = "accent" | "tick";
+
+/** 全画面通知オーバーレイの表示種別（作業終了＝休憩開始 / 休憩終了＝作業再開） */
+export type PhaseOverlayKind = "work_ended" | "break_ended";
+
 export type AppTab = "timer" | "history" | "settings";
 
 export type WindowMode = "normal" | "mini";
@@ -81,4 +90,18 @@ export interface AppSettings {
   lastSelectedPresetId: number | null;
   breakGuardMode: BreakGuardMode;
   breakGuardSensitivity: BreakGuardSensitivity;
+  /** フェーズ終了 10 秒前の予告カウントダウンを有効化 */
+  preCountdownEnabled: boolean;
+  /** 10 秒前カウントダウン時に予告音を鳴らす */
+  preCountdownSoundEnabled: boolean;
+  /** 10 秒前カウントダウンの音スタイル（accent / tick） */
+  preCountdownSoundStyle: PreCountdownSoundStyle;
+  /** 時間到達時に全画面最前面の通知オーバーレイを表示 */
+  phaseOverlayEnabled: boolean;
+  /** 全画面通知オーバーレイを表示するタイミング（both / work_end_only / break_end_only） */
+  phaseOverlayTrigger: PhaseOverlayTrigger;
+  /** 接続中の全モニターにオーバーレイを表示（OFF ならプライマリモニターのみ） */
+  phaseOverlayMultiMonitor: boolean;
+  /** 操作がない場合に自動で閉じる安全装置の待機秒数（60 / 90 / 120） */
+  phaseOverlayAutoCloseSeconds: number;
 }

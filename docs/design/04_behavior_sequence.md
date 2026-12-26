@@ -1,6 +1,6 @@
 # 04. 動作仕様・シーケンス設計書
 
-対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src-tauri/src/break_guard.rs`, `src-tauri/src/lib.rs`, `src/features/settings/BreakGuardHelpModal.tsx`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
+対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/usePhaseOverlayController.ts`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src/features/overlay/PhaseOverlayApp.tsx`, `src/features/overlay/PreCountdownToastApp.tsx`, `src-tauri/src/break_guard.rs`, `src-tauri/src/phase_overlay.rs`, `src-tauri/src/lib.rs`, `src/features/settings/BreakGuardHelpModal.tsx`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
 
 ---
 
@@ -109,6 +109,11 @@ stateDiagram-v2
 | `gentle` | `sine` | `work_complete` | `A4 (440.00 / 0.00 / 0.75 / 0.85)` → `C#5 (554.37 / 0.20 / 0.85 / 0.90)` → `E5 (659.25 / 0.40 / 1.25 / 0.95)` |
 | `gentle` | `sine` | `break_complete` | `C5 (523.25 / 0.00 / 0.70 / 0.85)` → `E5 (659.25 / 0.22 / 1.00 / 0.90)` |
 | 共通（警告音） | `sine` | `break_guard_alert` | `A4 (440.00 / 0.00 / 0.22 / 0.55)` → `F4 (349.23 / 0.16 / 0.32 / 0.50)`（控えめな下降2音） |
+| 共通（10秒前予告音） | `sine` | `pre_countdown_notice` | `F5 (698.46 / 0.00 / 0.28 / 0.42)` → `A5 (880.00 / 0.11 / 0.42 / 0.45)`（柔らかい上昇2音） |
+| 共通（10〜4秒ティック） | `sine` | `pre_countdown_tick` | `520.00 Hz / 0.00 / 0.055 / 0.18`（極小秒針風ティック音・倍音比 `0.05`・アタック長クランプ） |
+| 共通（3・2・1秒カウント） | `sine` | `pre_countdown_final` | `G5 (783.99 / 0.00 / 0.16 / 0.48)`（少し音程を上げた控えめカウント音） |
+
+- 設定画面のテスト再生（`playPreCountdownPreview`）は `setTimeout` を使わず Web Audio API の `ctx.currentTime` スケジューリングで選択中スタイル（`accent` / `tick`）の短いダイジェストを再生する。
 
 ---
 
@@ -474,5 +479,78 @@ sequenceDiagram
         User->>UI: 検知再開ボタンクリック
         UI->>Guard: unsnoozeCurrentBreak() [score=0 + 3秒再猶予設定]
         Guard->>Rust: invoke("start_break_guard_monitor", { intervalMs: 1000 })
+    end
+```
+
+---
+
+## 6. 10秒前予告カウントダウン ＆ マルチモニター全画面通知オーバーレイ仕様
+
+実装ファイル: `src/main.tsx`, `src/features/timer/useTimer.ts`, `src/features/timer/usePhaseOverlayController.ts`, `src/features/overlay/overlayEvents.ts`, `src/features/overlay/PhaseOverlayApp.tsx`, `src/features/overlay/PreCountdownToastApp.tsx`, `src/features/timer/useBreakGuard.ts`, `src-tauri/src/phase_overlay.rs`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/overlay.json`
+
+### 6.1 マルチウィンドウ起動分離と DPI・フェイルセーフ設計
+1. **多重起動防止 (`src/main.tsx`)**: サブウィンドウはすべて `index.html?view=<phase-overlay|pre-countdown-toast>` を読み込むが、`main.tsx` で `view` クエリを判定して専用軽量 UI のみをマウントするため、`<App />`・SQLite・`useTimer`・`useBreakGuard` は絶対に多重起動しない。
+2. **異 DPI マルチモニター物理座標配置 (`phase_overlay.rs`)**: Windows のモニター別 DPI 拡大率差によるズレと排他フルスクリーン暗転を防ぐため、全画面オーバーレイは `visible(false)` で生成し、`set_position(Position::Physical)` → `set_size(Size::Physical)` → 念のための座標再適用 → `show()` の順で配置する。また Windows WebView2 のデッドロックを避けるため、ウィンドウ生成・破棄コマンドはすべて `async fn` としている。
+3. **非奪取 10 秒前予告小窓 (`open_pre_countdown_toast`)**: プライマリモニターの `work_area()` 右下（タスクバー非重複・論理余白 `16px`）へ `focused(false)` + `visible(true)` で直接生成し、作業中アプリの入力フォーカスを奪わない。
+4. **`+5分延長` の単一連続セッション記録 (`useTimer.extendCurrentPhase`)**: 作業実行中に `targetEndRef` と `plannedSeconds` のみを `+300` 秒加算し、`sessionStartedAtRef`・`accumulatedActiveMsRef`・`phaseSessionId` を維持することで、SQLite に 1 つの連続セッションとして破綻なく保存される。
+5. **1.0 秒誤クリック防止ガード・自動クローズ・緊急脱出・ゾンビ防止**:
+   - 出現直後 `1000ms` は `dismissGuardActive = true` として通常のクリック・`Space`・`Enter` を無視する。
+   - 1.0 秒経過後は、どのモニターをクリック（または `Space` / `Enter`）しても `close_phase_overlays()` で全モニターを一括破棄する。
+   - 操作がない場合は `phaseOverlayAutoCloseSeconds`（60 / 90 / 120 秒、テスト時は 15 秒）到達で自動クローズする。
+   - 1 秒ガード中でも `Ctrl + Shift + Alt + E` または 2 秒以内の `Escape` 5 回連打で無条件に強制終了できる（メイン画面側でも `Ctrl + Shift + Alt + E` に対応）。
+   - `lib.rs` の `on_window_event` で `"main"` の `CloseRequested` / `Destroyed` を検知したら全サブウィンドウを自動破棄し、ゾンビウィンドウの残留を防ぐ。
+6. **Break Guard とのクリーンな連携**:
+   - `isPhaseOverlayOpen === true` の間は `useBreakGuard` が Rust 監視スレッドを停止（`stop_break_guard_monitor`）し、遅延サンプルも無視する。
+   - `isPhaseOverlayOpen` が `true -> false` へ遷移した瞬間（オーバーレイを閉じた直後）に `activityScore = 0` かつ 3 秒間の再猶予（`UNSNOOZE_GRACE_MS = 3000`）を開始し、閉じるためのクリック操作自体による誤検知を防いで自然に監視へバトンタッチする。
+
+### 6.2 10秒前予告〜全画面オーバーレイ〜Break Guard 連携シーケンス図
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant Timer as useTimer.ts
+    participant Ctrl as usePhaseOverlayController.ts
+    participant Rust as phase_overlay.rs
+    participant Toast as PreCountdownToastApp
+    participant Overlay as PhaseOverlayApp (全モニター)
+    participant Guard as useBreakGuard.ts
+
+    Note over Timer,Ctrl: 実行中フェーズの残り時間が 10,000ms 以下へ突入
+    Ctrl->>Rust: invoke("open_pre_countdown_toast") [focused(false), 右下作業領域]
+    Rust-->>Toast: 予告小窓を表示
+    Toast-->>Ctrl: emitTo("main", "pre-countdown:ready")
+    Ctrl-->>Toast: emitTo("pre-countdown-toast", "pre-countdown:state")
+
+    loop 10..1 秒カウント (同一秒二重再生防止)
+        Ctrl->>Ctrl: accent (10秒予告+3/2/1) または tick (10..4極小+3/2/1) 再生
+        Ctrl-->>Toast: 残り秒数を同期配信
+    end
+
+    opt 作業中にユーザーが「+5分延長」をクリック
+        User->>Toast: +5分延長クリック
+        Toast-->>Ctrl: emitTo("main", "pre-countdown:extend", { addSeconds: 300 })
+        Toast->>Rust: invoke("close_pre_countdown_toast")
+        Ctrl->>Timer: extendCurrentPhase(300) [targetEndRef & plannedSeconds 加算]
+        Note over Timer: 単一連続セッションとして計測継続（再10秒で再発火可能）
+    end
+
+    Note over Timer: 残り時間 0ms 到達（自然完了・SQLite保存・次フェーズ遷移）
+    Timer-->>Ctrl: lastCompletion (completionSeq インクリメント)
+    Ctrl->>Rust: invoke("close_pre_countdown_toast")
+    Ctrl->>Guard: isPhaseOverlayOpen = true (Break Guard 監視・Rust スレッド一時停止)
+    Ctrl->>Rust: invoke("open_phase_overlays", { allMonitors, kind, isTest: false })
+    Rust-->>Overlay: 各モニターへ visible(false)->Physical座標/サイズ->show() で展開
+    Overlay-->>Ctrl: emitTo("main", "phase-overlay:ready")
+    Ctrl-->>Overlay: emit("phase-overlay:state", { dismissGuardActive: true, ... })
+
+    Note over Ctrl,Overlay: 出現後 1.0 秒間は通常クリック・Space・Enter を無視 (緊急脱出のみ有効)
+    Ctrl-->>Overlay: 1.0秒後 dismissGuardActive = false を配信
+
+    alt 1クリック / Space・Enter / 自動クローズ到達 / 緊急脱出
+        Overlay-->>Ctrl: emitTo("main", "phase-overlay:dismiss")
+        Overlay->>Rust: invoke("close_phase_overlays")
+        Rust-->>Ctrl: emitTo("main", "phase-overlay:closed")
+        Ctrl->>Guard: isPhaseOverlayOpen = false (true -> false 遷移)
+        Guard->>Guard: score = 0 + 3秒再猶予開始 -> 3秒後に自然な監視へバトンタッチ
     end
 ```

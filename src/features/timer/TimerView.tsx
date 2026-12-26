@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Shield,
   ShieldAlert,
@@ -32,6 +33,10 @@ interface TimerViewProps {
   activePreset: Preset | null;
   timer: TimerController;
   breakGuard: BreakGuardController;
+  /** 10 秒前予告カウントダウン残り秒数（非アクティブ時は null） */
+  preCountdownSeconds: number | null;
+  /** 実行中の作業フェーズを +5 分延長するコールバック */
+  onExtendWorkByFiveMinutes: () => void;
   todaySummary: DailySummary;
   todaySessions: Session[];
   onSelectPreset: (preset: Preset) => void;
@@ -84,6 +89,8 @@ export function TimerView({
   activePreset,
   timer,
   breakGuard,
+  preCountdownSeconds,
+  onExtendWorkByFiveMinutes,
   todaySummary,
   todaySessions,
   onSelectPreset,
@@ -411,6 +418,43 @@ export function TimerView({
             )}
           </div>
         ) : null}
+
+        {/* 10 秒前予告カウントダウンインジケータ（作業中なら +5 分延長ショートカット付き） */}
+        {preCountdownSeconds !== null && timer.status === "running" && (
+          <div
+            role="status"
+            className={`relative mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 text-xs transition-colors ${
+              timer.mode === "work"
+                ? "border-indigo-500/40 bg-indigo-500/12 text-indigo-100"
+                : "border-emerald-500/40 bg-emerald-500/12 text-emerald-100"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 animate-pulse rounded-full ${
+                  timer.mode === "work" ? "bg-indigo-400" : "bg-emerald-400"
+                }`}
+              />
+              <span className="font-medium tabular-nums">
+                {timer.mode === "work"
+                  ? `まもなく休憩に入ります（あと ${preCountdownSeconds} 秒）`
+                  : `まもなく作業を再開します（あと ${preCountdownSeconds} 秒）`}
+              </span>
+            </div>
+
+            {timer.mode === "work" && (
+              <button
+                type="button"
+                onClick={onExtendWorkByFiveMinutes}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-400/45 bg-indigo-500/20 px-2.5 py-1 text-xs font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/35"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>5分延長</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Center: High-Visibility Circular Progress & Countdown */}
         <div className="relative my-6 flex flex-col items-center">

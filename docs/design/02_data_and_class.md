@@ -129,6 +129,15 @@ erDiagram
 | `lastSelectedPresetId` | `number \| null` | `null` | `typeof === "number"` かつ `Number.isInteger` でなければ `null` | `PresetBar` でのプリセット選択時、または新規プリセット作成成功時 (`saveLastPresetId`) |
 | `breakGuardMode` | `"strict" \| "warn" \| "off"` | `"strict"` | 3値のいずれかでなければ `"strict"` | `SettingsView` の休憩無視検知・動作モード選択時 |
 | `breakGuardSensitivity` | `"high" \| "normal" \| "low"` | `"normal"` | 3値のいずれかでなければ `"normal"` | `SettingsView` の休憩無視検知・検知感度選択時 |
+| `preCountdownEnabled` | `boolean` | `true` | `typeof === "boolean"` 以外は `true` | `SettingsView` の 10 秒前予告カウントダウン有効トグル変更時 |
+| `preCountdownSoundEnabled` | `boolean` | `true` | `typeof === "boolean"` 以外は `true` | `SettingsView` の 10 秒前予告音有効トグル変更時 |
+| `preCountdownSoundStyle` | `"accent" \| "tick"` | `"accent"` | 2値のいずれかでなければ `"accent"` | `SettingsView` の予告音スタイル選択時 |
+| `phaseOverlayEnabled` | `boolean` | `true` | `typeof === "boolean"` 以外は `true` | `SettingsView` の全画面通知オーバーレイ有効トグル変更時 |
+| `phaseOverlayTrigger` | `"both" \| "work_end_only" \| "break_end_only"` | `"both"` | 3値のいずれかでなければ `"both"` | `SettingsView` のオーバーレイ表示タイミング選択時 |
+| `phaseOverlayMultiMonitor` | `boolean` | `true` | `typeof === "boolean"` 以外は `true` | `SettingsView` の全モニター表示トグル変更時 |
+| `phaseOverlayAutoCloseSeconds` | `number` | `90` | `60 \| 90 \| 120` のいずれかでなければ `90` | `SettingsView` の自動クローズ秒数選択時 |
+
+- **SQLite スキーマ不変**: 今回の機能拡張では SQLite の `presets` / `sessions` テーブル定義は一切変更していません。作業中の `+5分延長` は `targetEndRef` と `plannedSeconds` の加算で 1 つの連続セッションとして既存スキーマへ保存されます。
 
 - **例外時フォールバック**: `loadSettings()` での `localStorage.getItem` / `JSON.parse` 失敗時は `{ ...DEFAULT_SETTINGS }` を返却し、`saveSettings()` での書き込み失敗（ストレージ制限等）は例外を握りつぶしてアプリ動作を継続します。
 
@@ -220,6 +229,25 @@ classDiagram
         +number lastSelectedPresetId
         +BreakGuardMode breakGuardMode
         +BreakGuardSensitivity breakGuardSensitivity
+        +boolean preCountdownEnabled
+        +boolean preCountdownSoundEnabled
+        +PreCountdownSoundStyle preCountdownSoundStyle
+        +boolean phaseOverlayEnabled
+        +PhaseOverlayTrigger phaseOverlayTrigger
+        +boolean phaseOverlayMultiMonitor
+        +number phaseOverlayAutoCloseSeconds
+    }
+
+    class PhaseCompletionEvent {
+        +number completionSeq
+        +TimerMode completedMode
+        +TimerMode nextMode
+        +number nextPlannedSeconds
+        +number nextCycle
+        +number totalCycles
+        +string presetName
+        +boolean autoStartedNext
+        +number completedAtMs
     }
 
     class TimerController {
@@ -234,16 +262,32 @@ classDiagram
         +number progress
         +number elapsedActiveSeconds
         +string categoryTag
+        +PhaseCompletionEvent lastCompletion
         +setCategoryTag(tag) void
         +start() void
         +pause() void
         +resume() void
         +pauseByBreakGuard() void
         +resumeFromBreakGuard() void
+        +extendCurrentPhase(addSeconds) boolean
         +reset() void
         +skip() void
         +finishEarly() Promise~void~
         +selectMode(nextMode) void
+    }
+
+    class PhaseOverlayController {
+        +boolean isPhaseOverlayOpen
+        +boolean isPreCountdownActive
+        +number preCountdownSeconds
+        +extendWorkByFiveMinutes() void
+        +openTestPhaseOverlay(kind) Promise~boolean~
+        +forceClosePhaseOverlays() Promise~void~
+    }
+
+    class UsePhaseOverlayHook {
+        <<hook>>
+        +usePhaseOverlayController(options) PhaseOverlayController
     }
 
     class BreakGuardController {
@@ -323,6 +367,7 @@ classDiagram
         <<module>>
         +unlockAudioContext() void
         +playChime(kind, options) void
+        +playPreCountdownPreview(style, options) void
     }
 
     class NotificationModule {
@@ -330,6 +375,7 @@ classDiagram
         +sendDesktopNotification(title, body) Promise~boolean~
         +notifyPhaseComplete(done, next, min) Promise~void~
         +notifyBreakGuard(mode) Promise~void~
+        +notifyPreCountdown(mode) Promise~void~
     }
 
     class SettingsStorage {
@@ -377,6 +423,12 @@ classDiagram
     class BreakGuardHelpModal {
         <<component>>
     }
+    class PhaseOverlayApp {
+        <<subwindow root>>
+    }
+    class PreCountdownToastApp {
+        <<subwindow root>>
+    }
 
     PresetRepository --> DbConnection : "uses getDb()"
     PresetRepository ..> Preset : "returns"
@@ -388,16 +440,25 @@ classDiagram
     SessionRepository ..> DailySummary : "returns"
 
     UseTimerHook ..> TimerController : "returns"
+    UseTimerHook ..> PhaseCompletionEvent : "emits"
     UseTimerHook --> SessionRepository : "createSession()"
     UseTimerHook --> SoundModule : "unlock / playChime"
     UseTimerHook --> NotificationModule : "notifyPhaseComplete"
     UseTimerHook ..> Preset : "reads"
     UseTimerHook ..> AppSettings : "reads"
 
+    UsePhaseOverlayHook ..> PhaseOverlayController : "returns"
+    UsePhaseOverlayHook --> TimerController : "reads lastCompletion / extendCurrentPhase"
+    UsePhaseOverlayHook --> SoundModule : "pre_countdown sounds"
+    UsePhaseOverlayHook --> NotificationModule : "notifyPreCountdown"
+    UsePhaseOverlayHook <..> PhaseOverlayApp : "Tauri events"
+    UsePhaseOverlayHook <..> PreCountdownToastApp : "Tauri events"
+
     SettingsStorage ..> AppSettings : "persists"
 
     App --> UseTimerHook : "lifts timer state"
-    App --> UseBreakGuardHook : "lifts break guard"
+    App --> UsePhaseOverlayHook : "lifts overlay controller"
+    App --> UseBreakGuardHook : "lifts break guard (overlay aware)"
     App --> UseWindowModeHook : "manages window mode"
     App --> PresetRepository : "loads / mutates"
     App --> SessionRepository : "loads / deletes"

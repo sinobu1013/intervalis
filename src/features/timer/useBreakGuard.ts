@@ -70,6 +70,8 @@ interface UseBreakGuardOptions {
   timer: TimerController;
   activePreset: Preset | null;
   settings: AppSettings;
+  /** 全画面通知オーバーレイが表示中かどうか（表示中は監視を一時抑止し、閉鎖直後に 3 秒再猶予を挟む） */
+  isPhaseOverlayOpen?: boolean;
 }
 
 export interface BreakGuardController {
@@ -92,6 +94,7 @@ export function useBreakGuard({
   timer,
   activePreset,
   settings,
+  isPhaseOverlayOpen = false,
 }: UseBreakGuardOptions): BreakGuardController {
   const [activityScore, setActivityScore] = useState<number>(0);
   const [isWarning, setIsWarning] = useState<boolean>(false);
@@ -124,10 +127,13 @@ export function useBreakGuard({
   const timerRef = useRef<TimerController>(timer);
   const activePresetRef = useRef<Preset | null>(activePreset);
   const settingsRef = useRef<AppSettings>(settings);
+  const isPhaseOverlayOpenRef = useRef<boolean>(isPhaseOverlayOpen);
+  const prevPhaseOverlayOpenRef = useRef<boolean>(isPhaseOverlayOpen);
 
   timerRef.current = timer;
   activePresetRef.current = activePreset;
   settingsRef.current = settings;
+  isPhaseOverlayOpenRef.current = isPhaseOverlayOpen;
 
   const isBreakPhase = timer.mode === "break" || timer.mode === "long_break";
   const isAutoPaused = timer.status === "paused" && timer.pausedByBreakGuard;
@@ -146,6 +152,22 @@ export function useBreakGuard({
     unsnoozeGraceUntilRef.current = null;
     setIsUnsnoozeGraceActive(false);
   }, []);
+
+  /**
+   * スヌーズ解除直後や全画面通知オーバーレイ閉鎖直後に 3 秒間の短い再猶予（`UNSNOOZE_GRACE_MS`）を付与する。
+   * 閉じるためのクリック操作そのものが Break Guard のスコア加算に誤反応するのを防ぎ、
+   * 3 秒経過後に自然な形で監視へバトンタッチする。
+   */
+  const startShortReGrace = useCallback(() => {
+    clearUnsnoozeGrace();
+    unsnoozeGraceUntilRef.current = Date.now() + UNSNOOZE_GRACE_MS;
+    setIsUnsnoozeGraceActive(true);
+    unsnoozeGraceTimerRef.current = window.setTimeout(() => {
+      unsnoozeGraceTimerRef.current = null;
+      unsnoozeGraceUntilRef.current = null;
+      setIsUnsnoozeGraceActive(false);
+    }, UNSNOOZE_GRACE_MS);
+  }, [clearUnsnoozeGrace]);
 
   const triggerAlert = useCallback((kind: "strict" | "warn") => {
     const currentSettings = settingsRef.current;
@@ -201,8 +223,21 @@ export function useBreakGuard({
     }
     prevPausedByBreakGuardRef.current = timer.pausedByBreakGuard;
 
+    // 全画面通知オーバーレイ表示中 -> 閉鎖（true -> false）の遷移を検知したら、
+    // オーバーレイを閉じたクリック操作で誤反応しないよう 3 秒間の再猶予を挟んで監視へバトンタッチする
+    if (prevPhaseOverlayOpenRef.current && !isPhaseOverlayOpen) {
+      activityScoreRef.current = 0;
+      setActivityScore(0);
+      lastScoreTickMonoRef.current = null;
+      if (isBreakPhase && settings.breakGuardMode !== "off" && !isSnoozed) {
+        startShortReGrace();
+      }
+    }
+    prevPhaseOverlayOpenRef.current = isPhaseOverlayOpen;
+
     const isManualPause = timer.status === "paused" && !timer.pausedByBreakGuard;
     if (
+      isPhaseOverlayOpen ||
       !isBreakPhase ||
       timer.status === "idle" ||
       isManualPause ||
@@ -228,12 +263,14 @@ export function useBreakGuard({
       setActivityScore(threshold);
     }
   }, [
+    isPhaseOverlayOpen,
     isBreakPhase,
     timer.status,
     timer.pausedByBreakGuard,
     settings.breakGuardMode,
     threshold,
     isSnoozed,
+    startShortReGrace,
   ]);
 
   // Rust バックグラウンド監視スレッドからの `break-guard:idle-sample` イベントをマウント時 1 回のみ購読する。
@@ -249,7 +286,7 @@ export function useBreakGuard({
         const stopListening = await listen<BreakGuardIdleSample>(
           BREAK_GUARD_EVENT_NAME,
           ({ payload }) => {
-            if (disposed) return;
+            if (disposed || isPhaseOverlayOpenRef.current) return;
 
             const t = timerRef.current;
             const s = settingsRef.current;
@@ -396,6 +433,7 @@ export function useBreakGuard({
     (timer.status === "paused" && timer.pausedByBreakGuard);
   const shouldMonitor =
     isTauri() &&
+    !isPhaseOverlayOpen &&
     isBreakPhase &&
     settings.breakGuardMode !== "off" &&
     !isSnoozed &&
@@ -463,14 +501,8 @@ export function useBreakGuard({
     lastScoreTickMonoRef.current = null;
 
     // 「検知を再開する」ボタンをクリックした操作自体が直後にスコア加算されないよう 3 秒間の再猶予を設定
-    unsnoozeGraceUntilRef.current = Date.now() + UNSNOOZE_GRACE_MS;
-    setIsUnsnoozeGraceActive(true);
-    unsnoozeGraceTimerRef.current = window.setTimeout(() => {
-      unsnoozeGraceTimerRef.current = null;
-      unsnoozeGraceUntilRef.current = null;
-      setIsUnsnoozeGraceActive(false);
-    }, UNSNOOZE_GRACE_MS);
-  }, [clearUnsnoozeGrace]);
+    startShortReGrace();
+  }, [clearUnsnoozeGrace, startShortReGrace]);
 
   const toggleSnoozeCurrentBreak = useCallback(() => {
     if (isSnoozedRef.current) {
