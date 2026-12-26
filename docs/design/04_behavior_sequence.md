@@ -1,0 +1,292 @@
+# 04. 動作仕様・シーケンス設計書
+
+対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
+
+---
+
+## 1. タイマー状態遷移図
+
+タイマーは **実行ステータス（`TimerStatus`）** と **フェーズ・サイクル（`TimerMode` + `currentCycle`）** の2軸で状態管理されています。
+
+### 1.1 実行ステータス遷移（`TimerStatus`: `idle` / `running` / `paused`）
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle : 初期状態 (work / cycle=1)
+
+    idle : 待機中 (idle)
+    running : 計測中 (running)
+    paused : 一時停止中 (paused)
+
+    idle --> running : start() [unlockAudioContext / targetEndRef設定]
+    running --> paused : pause() [accumulatedActiveMs加算 / targetEndRef解除]
+    paused --> running : resume() [unlockAudioContext / targetEndRef再設定]
+
+    running --> idle : reset() [記録なし / 現フェーズ初期化]
+    paused --> idle : reset() [記録なし / 現フェーズ初期化]
+    idle --> idle : reset() / skip() / selectMode()
+
+    running --> idle : skip() / selectMode() / プリセット切替 [記録なし]
+    paused --> idle : skip() / selectMode() / プリセット切替 [記録なし]
+
+    running --> idle : finishEarly() [aborted保存 / 次フェーズへ]
+    paused --> idle : finishEarly() [aborted保存 / 次フェーズへ]
+
+    running --> running : remainingMs <= 0 かつ auto_start == 1 [completed保存 / 音・通知 / 次フェーズ自動開始]
+    running --> idle : remainingMs <= 0 かつ auto_start == 0 [completed保存 / 音・通知 / 次フェーズ待機]
+```
+
+### 1.2 フェーズ＆サイクル遷移（`getNextPhase(mode, currentCycle, totalCycles)`）
+
+```mermaid
+stateDiagram-v2
+    [*] --> work : 起動 / プリセット切替 (currentCycle = 1)
+
+    work : 作業 (work)
+    short_break : 短休憩 (break)
+    long_break : 長休憩 (long_break)
+
+    work --> short_break : 完了・スキップ・途中終了 [currentCycle < totalCycles / cycle維持]
+    work --> long_break : 完了・スキップ・途中終了 [currentCycle >= totalCycles / cycle = totalCycles維持]
+    short_break --> work : 完了・スキップ・途中終了 [currentCycle = currentCycle + 1]
+    long_break --> work : 完了・スキップ・途中終了 [currentCycle = 1 へリセット]
+```
+
+補足仕様（`useTimer.ts` の `activePreset` 同期 `useEffect`）:
+- **別プリセットへ切替時** (`prevPresetIdRef.current !== activePreset.id`): 実行中の Ref をすべてクリアし、`mode = "work"`, `status = "idle"`, `currentCycle = 1`, `plannedSeconds = work_minutes * 60` へ即時リセットします。
+- **選択中プリセットを編集時** (`prevPresetIdRef.current === activePreset.id`): `status === "idle"` の場合のみ、`currentCycle` を `Math.min(currentCycle, Math.max(1, activePreset.cycles))` にクランプし、`plannedSeconds` と `remainingMs` を更新後の時間へ即座に反映します（`running` / `paused` 中は進行中セッションを維持）。
+
+---
+
+## 2. タイムスタンプ差分計算＋`visibilitychange` ズレ防止アルゴリズム
+
+ブラウザ／WebView2 はバックグラウンドタブ化やウィンドウ最小化時に `setInterval` の発火間隔をスロットリング（遅延）します。`src/features/timer/useTimer.ts` では `setInterval` で1秒ずつ減算する方式を採らず、以下の Ref 群と計算式で絶対時刻ベースの高精度計測を実現しています。
+
+### 2.1 内部 Ref 一覧
+
+| Ref 名 | 型 | 役割 |
+| --- | --- | --- |
+| `targetEndRef` | `number \| null` | 計測中の終了予定 Unix 時刻（ms）。`start()` / `resume()` / 自動次フェーズ開始時に `Date.now() + remainingMs` で設定し、`pause()` / クリア時に `null` |
+| `lastRunStartRef` | `number \| null` | 直近の計測開始／再開 Unix 時刻（ms）。一時停止時間を除外した実稼働時間の算出に使用 |
+| `accumulatedActiveMsRef` | `number` | 過去の一時停止前までに累積した実稼働時間（ms） |
+| `sessionStartedAtRef` | `string \| null` | セッション初回開始時のローカル日時文字列（`'YYYY-MM-DD HH:MM:SS'`）。`sessions.started_at` に保存 |
+| `completingRef` | `boolean` | 残り時間 `0ms` 到達時の非同期完了処理（`handlePhaseComplete`）が200ms Tick 等で二重発火するのを防ぐ排他ロック |
+| 最新値参照 Ref 群 | `activePresetRef`, `settingsRef`, `modeRef`, `statusRef`, `cycleRef`, `plannedSecondsRef`, `categoryTagRef`, `onSessionRecordedRef` | レンダリングごとに最新値を同期し、`setInterval` や非同期コールバック内での古いクロージャ参照を防止 |
+
+### 2.2 計測・補正計算式
+1. **開始 (`start`)**:
+   - `now = Date.now()`
+   - `accumulatedActiveMsRef = 0`、`lastRunStartRef = now`、`targetEndRef = now + plannedSeconds * 1000`
+   - `sessionStartedAtRef = formatLocalSqlDateTime(new Date(now))`
+2. **Tick 同期 (`syncRemaining`)**:
+   - `status === "running"` の間、`setInterval(syncRemaining, 200)` を実行。
+   - さらに `document.addEventListener("visibilitychange", ...)` を登録し、`document.visibilityState === "visible"` に復帰した瞬間に `syncRemaining()` を即時発火。
+   - 残り時間算出: `nextRemaining = Math.max(0, targetEndRef.current - Date.now())`
+   - 表示フォーマット (`formatCountdown`): `Math.ceil(Math.max(0, remainingMs) / 1000)` により `25:00` → `24:59` → … → `00:01` → `00:00` と自然に切り替わる。
+   - 経過実稼働秒数: `Math.floor((accumulatedActiveMsRef + (Date.now() - lastRunStartRef)) / 1000)`
+3. **一時停止 (`pause`)・再開 (`resume`)**:
+   - `pause`: `nextRemaining = Math.max(0, targetEndRef - now)` を確定し、`accumulatedActiveMsRef += Math.max(0, now - lastRunStartRef)` を加算して `lastRunStartRef = null`, `targetEndRef = null`。
+   - `resume`: `lastRunStartRef = now`、`targetEndRef = now + remainingMs` を再設定。これにより**一時停止していた時間は `actual_seconds` に一切加算されない**。
+4. **完了時の実績秒数補正 (`handlePhaseComplete`)**:
+   - `activeSec = Math.round(getCurrentActiveMs() / 1000)`
+   - `finalActualSec = Math.abs(activeSec - plannedSeconds) <= 1 ? plannedSeconds : Math.max(1, activeSec)`
+   - 200ms 間隔の微小誤差で 25 分完了が `1499` 秒や `1501` 秒になるのを防ぎ、正確に `1500` 秒として記録する。
+
+### 2.3 Web Audio API チャイム合成仕様（`src/features/timer/sound.ts`）
+- **オートプレイ制限対策**: `unlockAudioContext()` を `start()`・`resume()`・`SettingsView` のテスト再生ボタンのユーザー操作イベント内で実行し、`suspended` 状態の `AudioContext` を `resume()` する。
+- **合成構造**: 各音符ごとに基本波オシレーター（`bright` は `triangle`、`soft`/`gentle` は `sine`）と、2倍周波数の `sine` 倍音オシレーター（ピークゲイン比 `0.18`、減衰長 `0.65` 倍）を並列合成し、アタック `0.025s` の線形立ち上がり＋指数減衰エンベロープを適用する。マスターピークは `0.28 * volume`（`volume <= 0.001` なら再生スキップ）。
+
+| 音色 (`chimeType`) | 波形 | 種別 | 構成音（周波数 Hz / 開始オフセット s / 持続時間 s / ゲイン倍率） |
+| --- | :---: | --- | --- |
+| `soft` | `sine` | `work_complete` | `C5 (523.25 / 0.00 / 0.65 / 0.90)` → `E5 (659.25 / 0.16 / 0.80 / 0.95)` → `G5 (783.99 / 0.32 / 1.20 / 1.00)` |
+| `soft` | `sine` | `break_complete` | `E5 (659.25 / 0.00 / 0.60 / 0.90)` → `G5 (783.99 / 0.18 / 0.95 / 0.95)` |
+| `bright` | `triangle` | `work_complete` | `D5 (587.33 / 0.00 / 0.55 / 0.90)` → `A5 (880.00 / 0.14 / 0.75 / 1.00)` → `D6 (1174.66 / 0.28 / 1.05 / 0.85)` |
+| `bright` | `triangle` | `break_complete` | `G5 (783.99 / 0.00 / 0.50 / 0.90)` → `C6 (1046.50 / 0.16 / 0.90 / 0.95)` |
+| `gentle` | `sine` | `work_complete` | `A4 (440.00 / 0.00 / 0.75 / 0.85)` → `C#5 (554.37 / 0.20 / 0.85 / 0.90)` → `E5 (659.25 / 0.40 / 1.25 / 0.95)` |
+| `gentle` | `sine` | `break_complete` | `C5 (523.25 / 0.00 / 0.70 / 0.85)` → `E5 (659.25 / 0.22 / 1.00 / 0.90)` |
+
+---
+
+## 3. 主要処理シーケンス図
+
+### 3.1 アプリ起動〜DB初期化・シード〜前回プリセット復元
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant App as App.tsx
+    participant Storage as settingsStorage.ts
+    participant Repo as presetRepo / sessionRepo
+    participant Conn as db/connection.ts
+    participant SQLite as SQLite (tauri-plugin-sql)
+
+    User->>App: アプリ起動 (main.tsx マウント)
+    App->>Storage: loadSettings() [初期 state 読込]
+    Storage-->>App: AppSettings (デフォルト補完済み)
+
+    App->>Repo: Promise.all([getAllPresets, getTodaySessions, getRecentSessions(50), getTodaySummary])
+    Repo->>Conn: getDb() [並列呼び出しを dbPromise シングルトンで1本化]
+    Conn->>SQLite: Database.load("sqlite:intervalis.db")
+    Conn->>SQLite: PRAGMA foreign_keys = ON
+    Conn->>SQLite: CREATE TABLE IF NOT EXISTS presets / sessions
+    Conn->>SQLite: CREATE INDEX IF NOT EXISTS idx_sessions_started_at
+    Conn->>SQLite: SELECT COUNT(*) as count FROM presets
+    SQLite-->>Conn: count
+
+    alt count === 0 (初回起動)
+        Conn->>SQLite: INSERT "ポモドーロ標準" (25/5/15, 4セット, is_default=1)
+        Conn->>SQLite: INSERT "開発集中" (50/10/20, 3セット, is_default=0)
+    end
+
+    Conn-->>Repo: Database インスタンス
+    Repo->>SQLite: 各 SELECT クエリ実行
+    SQLite-->>Repo: presets, todaySessions, recentSessions, todaySummary
+    Repo-->>App: 初期データ一式
+
+    App->>Storage: loadSettings().lastSelectedPresetId を参照
+    Note over App: 復元優先順 1.lastSelectedPresetId一致 -> 2.is_default==1 -> 3.先頭プリセット
+    App->>App: setSelectedPresetId(restored.id) / setLoading(false)
+    App-->>User: タイマー画面表示
+```
+
+### 3.2 タイマー開始〜完了〜チャイム再生＆Windows通知〜SQLite記録〜次フェーズ遷移
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant View as TimerView.tsx
+    participant Timer as useTimer.ts
+    participant SessionRepo as sessionRepository.ts
+    participant App as App.tsx
+    participant Sound as sound.ts
+    participant Notif as notification.ts
+    participant OS as Windows Toast / Web Audio
+
+    User->>View: 「開始」クリック (または Space キー)
+    View->>Timer: start()
+    Timer->>Sound: unlockAudioContext()
+    Timer->>Timer: targetEndRef = now + plannedSeconds * 1000
+    Timer->>Timer: setStatus("running")
+
+    loop 200ms 間隔 (または visibilitychange 復帰時)
+        Timer->>Timer: nextRemaining = max(0, targetEndRef - Date.now())
+        Timer-->>View: remainingMs / progress / elapsedActiveSeconds 更新
+    end
+
+    Note over Timer: nextRemaining <= 0 到達
+    Timer->>Timer: completingRef = true (二重完了防止)
+    Timer->>Timer: finalActualSec 算出 (±1秒以内なら plannedSeconds に補正)
+    Timer->>SessionRepo: createSession(status="completed", actual_seconds=finalActualSec)
+    SessionRepo-->>Timer: lastInsertId
+    Timer->>App: onSessionRecorded() -> refreshHistory()
+    App-->>View: 本日集計・セッション一覧を更新
+
+    Timer->>Timer: getNextPhase(completedMode, currentCycle, preset.cycles)
+
+    opt settings.soundEnabledGlobal && Boolean(preset.sound_enabled)
+        Timer->>Sound: playChime(work_complete または break_complete, volume, chimeType)
+        Sound->>OS: Web Audio API で和音チャイム生成・再生
+    end
+
+    opt settings.notificationsEnabled
+        Timer->>Notif: notifyPhaseComplete(completedMode, next.mode, nextDurationMin)
+        Notif->>OS: isPermissionGranted() / 必要時 requestPermission() / sendNotification()
+    end
+
+    alt Boolean(preset.auto_start) === true
+        Timer->>Timer: 次フェーズの targetEndRef / sessionStartedAtRef を即時設定
+        Timer->>Timer: setStatus("running")
+    else Boolean(preset.auto_start) === false
+        Timer->>Timer: clearRunRefs()
+        Timer->>Timer: setStatus("idle")
+    end
+
+    Timer->>Timer: completingRef = false
+```
+
+### 3.3 途中終了（`aborted`）・リセット・スキップ時の挙動と記録条件
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant View as TimerView.tsx
+    participant Timer as useTimer.ts
+    participant SessionRepo as sessionRepository.ts
+    participant App as App.tsx
+
+    alt 途中終了して記録 [表示条件: status != idle かつ elapsedActiveSeconds >= 1]
+        User->>View: 「途中終了して記録」クリック
+        View->>Timer: finishEarly()
+        Timer->>Timer: activeSec = max(1, round(getCurrentActiveMs() / 1000))
+        Timer->>SessionRepo: createSession(status="aborted", actual_seconds=activeSec)
+        SessionRepo-->>Timer: lastInsertId
+        Timer->>App: onSessionRecorded() -> refreshHistory()
+        Timer->>Timer: clearRunRefs() / getNextPhase() で次フェーズ設定
+        Timer->>Timer: setStatus("idle")
+        Timer-->>View: 次フェーズ待機表示 + 履歴へ「途中終了」反映
+    else リセット [常時実行可能]
+        User->>View: 「リセット」クリック
+        View->>Timer: reset()
+        Note over Timer: SQLite への記録は行わない
+        Timer->>Timer: clearRunRefs() / 現フェーズの予定時間へ戻す
+        Timer->>Timer: setStatus("idle")
+        Timer-->>View: 現フェーズ初期時間で待機表示
+    else スキップ [常時実行可能]
+        User->>View: 「次フェーズへスキップ」クリック
+        View->>Timer: skip()
+        Note over Timer: SQLite への記録は行わない
+        Timer->>Timer: clearRunRefs() / getNextPhase() で次フェーズ設定
+        Timer->>Timer: setStatus("idle")
+        Timer-->>View: 次フェーズ初期時間で待機表示
+    end
+```
+
+### 3.4 プリセットの新規作成・編集・削除フロー
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant Bar as PresetBar.tsx
+    participant Modal as PresetModal.tsx
+    participant App as App.tsx
+    participant PresetRepo as presetRepository.ts
+    participant SQLite as SQLite
+    participant Storage as settingsStorage.ts
+    participant Timer as useTimer.ts
+
+    alt 新規作成
+        User->>Bar: 「+ 新規プリセット」クリック
+        Bar->>App: editingPreset = null / presetModalOpen = true
+        User->>Modal: 各項目入力 -> 「保存」
+        Modal->>Modal: バリデーション実行 (name / 1..180 / 1..60 / 1..90 / 1..12)
+        Modal->>App: onSave(input, null)
+        App->>PresetRepo: createPreset(input)
+        PresetRepo->>SQLite: INSERT INTO presets (...)
+        SQLite-->>PresetRepo: 新規 Preset レコード
+        App->>PresetRepo: getAllPresets() [refreshPresets(created.id)]
+        App->>Storage: saveLastPresetId(created.id)
+        App->>Timer: activePreset 変更検知 -> work / cycle=1 / idle へ切替
+        Modal->>Modal: onClose()
+    else 編集
+        User->>Bar: 編集アイコンクリック
+        Bar->>App: editingPreset = preset / presetModalOpen = true
+        User->>Modal: 値変更 -> 「保存」
+        Modal->>Modal: バリデーション実行
+        Modal->>App: onSave(input, preset.id)
+        App->>PresetRepo: updatePreset(preset.id, input)
+        PresetRepo->>SQLite: UPDATE presets SET ..., updated_at=datetime('now','localtime')
+        SQLite-->>PresetRepo: 更新後 Preset レコード
+        App->>PresetRepo: getAllPresets() [refreshPresets(updated.id)]
+        Note over Timer: 選択中プリセットかつ status=="idle" なら時間とサイクル数を即時反映
+        Modal->>Modal: onClose()
+    else 削除 [presets.length > 1 の場合のみ有効]
+        User->>Modal: 「削除」クリック (1回目) -> 「本当に削除する」へ変化
+        User->>Modal: 「本当に削除する」クリック (2回目)
+        Modal->>App: onDelete(preset.id)
+        App->>PresetRepo: deletePreset(preset.id)
+        PresetRepo->>SQLite: DELETE FROM presets WHERE id = $1
+        Note over SQLite: 関連 sessions.preset_id は ON DELETE SET NULL (履歴は保持)
+        App->>PresetRepo: getAllPresets() [選択中削除時は default/先頭へフォールバック]
+        Modal->>Modal: onClose()
+    end
+```
