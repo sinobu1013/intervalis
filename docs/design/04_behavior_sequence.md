@@ -1,6 +1,6 @@
 # 04. 動作仕様・シーケンス設計書
 
-対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src-tauri/src/lib.rs`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
+対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src-tauri/src/break_guard.rs`, `src-tauri/src/lib.rs`, `src/features/settings/BreakGuardHelpModal.tsx`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
 
 ---
 
@@ -385,23 +385,29 @@ sequenceDiagram
 
 ## 5. 休憩無視検知システム（Break Guard）動作・シーケンス仕様
 
-実装ファイル: `src-tauri/src/lib.rs`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useTimer.ts`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`
+実装ファイル: `src-tauri/src/break_guard.rs`, `src-tauri/src/lib.rs`, `src/features/timer/useBreakGuard.ts`, `src/features/timer/useTimer.ts`, `src/features/timer/TimerView.tsx`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src/features/settings/BreakGuardHelpModal.tsx`
 
-### 5.1 3段階誤検知防止アルゴリズム
-- **監視対象条件**: `isTauri()` かつ `mode ∈ {"break", "long_break"}` かつ `settings.breakGuardMode !== "off"` かつ `!isSnoozed` かつ `status === "running" || (status === "paused" && pausedByBreakGuard)` の場合のみ 1 秒間隔のポーリングを実行する（`work` 中・`idle` 中・手動一時停止中・`off` 設定時はポーリング自体を停止）。
-- **Win32 アイドル時間算出（`get_idle_time_ms`）**:
-  - `GetLastInputInfo` で `LASTINPUTINFO.dwTime` (`u32`) を取得した直後に `GetTickCount()` (`u32`) を取得し、`now.wrapping_sub(last_input.dwTime) as u64` を返すことで 49.7 日稼働時の `u32` オーバーフローにも破綻しない。
-  - キーボードフック不使用・キー内容/アプリ名非取得・メモリ上判定のみ。
-- **Stage 1（猶予期間）**: `timer.elapsedActiveSeconds < 10` の間はスコアを加算せず検知しない。
-- **Stage 2（リーキーバケット）**:
-  - `idle_ms < 2000` なら `activityScore = Math.min(threshold, activityScore + 1)`
-  - それ以外なら `activityScore = Math.max(0, activityScore - 2)`
+### 5.1 Rust バックグラウンド監視と 3 段階誤検知防止アルゴリズム
+- **Rust バックグラウンド監視ループ（`BreakGuardMonitorState`）**:
+  - WebView2 の `setInterval` 間引き（最小化・将来のトレイ常駐時）に影響されないよう、OS アイドル時間取得ループを `src-tauri/src/break_guard.rs` の単一バックグラウンドスレッドへ移管。
+  - `Arc<AtomicBool>`（監視 ON/OFF）・`Arc<AtomicU64>`（ポーリング間隔 ms：安全のため `200ms..=5000ms` でクランプ）・`AtomicBool`（`compare_exchange` による重複起動防止）・`Mutex<u64>`（世代番号）＋`Condvar` により、監視不要時は OS レベルで CPU 消費ゼロ待機し、開始・停止・間隔変更時は即座に起床する。
+  - 監視 ON の間、指定間隔ごとに `GetLastInputInfo` → `GetTickCount().wrapping_sub(dwTime)` で `idle_ms` を算出し、`app.emit("break-guard:idle-sample", BreakGuardIdleSample { idle_ms, sampled_at_ms })` を配信する（非 Windows 向け `#[cfg(target_os = "windows")]` ガードおよび既存の単発 `get_idle_time_ms` コマンド互換を維持）。
+- **動的ポーリング間隔切替（`useBreakGuard.ts`）**:
+  - 監視対象条件: `isTauri()` かつ `mode ∈ {"break", "long_break"}` かつ `settings.breakGuardMode !== "off"` かつ `!isSnoozed` かつ `status === "running" || (status === "paused" && pausedByBreakGuard)`。
+  - 通常の休憩監視中（`running`）は `start_break_guard_monitor(1000)`、厳格モード自動一時停止中（`pausedByBreakGuard`）は `start_break_guard_monitor(250)` へ動的に高速化し、それ以外（作業中・待機中・手動停止中・スヌーズ中・`off`）は `stop_break_guard_monitor()` で監視を完全停止する。
+  - イベントリスナー `listen("break-guard:idle-sample", ...)` はマウント時 1 回のみ登録し、最新状態は Ref 経由で参照することでリスナー再登録や競合を排除。`250ms → 1000ms` 切替直後の遅延到達イベントによる二重加算も `performance.now()` の 500ms 間隔ガードで防止する。
+- **Stage 1（猶予期間：`isInGracePeriod`）**:
+  - 休憩開始から `10 秒`（`elapsedActiveSeconds < 10`）の間はスコアを加算しない。
+  - スヌーズ解除（`unsnoozeCurrentBreak()`）を実行した場合も、`activityScore` を `0` にリセットしたうえで `3 秒間`（`UNSNOOZE_GRACE_MS = 3000 > ACTIVE_IDLE_THRESHOLD_MS = 2000`）の再猶予（`unsnoozeGraceUntil`）を設け、解除ボタンのクリック操作自体がスコア加算される誤反応を防ぐ。
+- **Stage 2（リーキーバケット＋予兆ゲージ）**:
+  - `idle_ms < 2000` なら `activityScore = Math.min(threshold, activityScore + 1)`、それ以外なら `activityScore = Math.max(0, activityScore - 2)`。
   - 感度別閾値（`BREAK_GUARD_THRESHOLDS`）: `high = 6` / `normal = 10`（デフォルト）/ `low = 16`。
-- **Stage 3（厳格モード自動復帰・警告モードクールダウン）**:
-  - **厳格モード (`strict`)**: `activityScore >= threshold` で `timer.pauseByBreakGuard()` を呼び出し、控えめな警告音（`break_guard_alert`）＋Windows 通知を送信。自動一時停止中も 1 秒監視を継続し、`idle_ms >= 5000` で `activityScore = 0` にリセットして `timer.resumeFromBreakGuard()` で自動再開する。
+  - 監視中・猶予外・スヌーズ外・未自動停止・未警告の状態で `activityScore > 0` になった段階から、通常モード（スリムメーター＋`操作を検知中 (score/threshold)`）およびミニモード（上端 2px 極細バー）にアンバー色の予兆ゲージを表示する。
+- **Stage 3（厳格モード高速自動再開・ライブカウントダウン・警告モード）**:
+  - **厳格モード (`strict`)**: `activityScore >= threshold` で `timer.pauseByBreakGuard()` と警告音・Windows 通知を発火し、監視間隔を `250ms` へ高速化。毎サンプルで `autoResumeRemainingMs = Math.max(0, 5000 - idle_ms)` を更新して通常モードのライブカウントダウン＆進捗バーおよびミニモードの `停止・再開まで Xs` に反映する。`idle_ms >= 5000` 到達時に `activityScore = 0`・`autoResumeRemainingMs = 0` として `timer.resumeFromBreakGuard()` で自動再開する。
   - **警告のみ (`warn`)**: タイマーは停止せず警告バナーを表示し、30 秒クールダウン（`WARN_NOTIFICATION_COOLDOWN_MS = 30000`）で通知・警告音を再送する。`idle_ms >= 5000` または `activityScore === 0` で警告バナーを解除する。
-- **スヌーズと設定変更時の安全性**:
-  - `snoozeCurrentBreak()` は現在の休憩フェーズ（`phaseSessionId`）が終わるまで検知を停止し、自動一時停止中なら同時に再開する。次フェーズ遷移（`phaseSessionId` 変化）で自動復帰する。
+- **事前スヌーズ ＆ 往復トグルと設定変更時の安全性**:
+  - 休憩フェーズかつ `mode !== "off"` であれば、警告前でも `snoozeCurrentBreak()` / `unsnoozeCurrentBreak()` / `toggleSnoozeCurrentBreak()` でいつでも一時解除と検知再開を往復できる。次フェーズ遷移（`phaseSessionId` 変化）でスヌーズは自動復帰する。
   - 自動一時停止中に設定画面で `breakGuardMode` を `strict` 以外へ変更した場合は、`resumeFromBreakGuard()` を自動実行して停止固着を防止する。
 
 ### 5.2 休憩無視検知シーケンス図
@@ -409,33 +415,42 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor User as ユーザー
-    participant Guard as useBreakGuard.ts
-    participant Rust as lib.rs (get_idle_time_ms)
-    participant Timer as useTimer.ts
     participant UI as TimerView / MiniTimerView
+    participant Guard as useBreakGuard.ts
+    participant Rust as break_guard.rs (Monitor Thread)
+    participant Timer as useTimer.ts
     participant OS as Windows Toast / Web Audio
 
-    Note over Guard,Timer: 休憩フェーズ開始 (running / elapsedActiveSeconds=0)
-    loop 1秒間隔 (inFlight排他制御)
-        Guard->>Rust: invoke("get_idle_time_ms")
-        Rust-->>Guard: idle_ms (GetTickCount.wrapping_sub(dwTime))
+    Note over Guard,Rust: 休憩フェーズ開始 (running / elapsedActiveSeconds=0)
+    Guard->>Rust: invoke("start_break_guard_monitor", { intervalMs: 1000 })
+    Note over Rust: 単一ワーカースレッド起床 (Condvar notify_one)
 
-        alt elapsedActiveSeconds < 10 (猶予期間)
+    loop 1000ms 間隔 (Rust バックグラウンド監視)
+        Rust->>Rust: GetLastInputInfo -> GetTickCount().wrapping_sub(dwTime)
+        Rust-->>Guard: emit("break-guard:idle-sample", { idle_ms, sampled_at_ms })
+
+        alt elapsedActiveSeconds < 10 または 3秒再猶予中 (isInGracePeriod)
             Note over Guard: スコア加算せずスキップ
-        else 猶予期間終了後 (リーキーバケット)
+        else 猶予期間外 (リーキーバケット)
             Guard->>Guard: idle_ms < 2000 なら +1 / それ以外は -2 (0..threshold)
+            opt 0 < activityScore < threshold
+                Guard-->>UI: アンバー色「予兆ゲージ」表示 (通常バー / ミニ上端2px)
+            end
 
             alt breakGuardMode == "strict" かつ activityScore >= threshold
-                Guard->>Timer: pauseByBreakGuard() [pausedByBreakGuard=true / 実稼働時間保持]
+                Guard->>Timer: pauseByBreakGuard() [pausedByBreakGuard=true]
                 Guard->>OS: playChime("break_guard_alert") + notifyBreakGuard("strict")
-                Timer-->>UI: 警告バナー / ミニバー警告カラー「休憩中・停止」表示
+                Guard->>Rust: invoke("start_break_guard_monitor", { intervalMs: 250 })
+                Note over Rust: 監視間隔を 250ms へ即時高速化
 
-                loop 自動一時停止中も1秒監視を継続
-                    Guard->>Rust: invoke("get_idle_time_ms")
-                    Rust-->>Guard: idle_ms
-                    opt idle_ms >= 5000 (5秒無操作)
-                        Guard->>Guard: activityScore = 0
+                loop 250ms 間隔 (自動一時停止中)
+                    Rust-->>Guard: emit("break-guard:idle-sample", { idle_ms, sampled_at_ms })
+                    alt idle_ms < 5000
+                        Guard-->>UI: autoResumeRemainingMs = 5000 - idle_ms (ライブカウントダウン＆進捗バー更新)
+                    else idle_ms >= 5000 (5秒連続無操作達成)
+                        Guard->>Guard: activityScore = 0 / autoResumeRemainingMs = 0
                         Guard->>Timer: resumeFromBreakGuard() [自動再開]
+                        Guard->>Rust: invoke("start_break_guard_monitor", { intervalMs: 1000 })
                         Timer-->>UI: 通常休憩表示へ復帰
                     end
                 end
@@ -448,10 +463,16 @@ sequenceDiagram
         end
     end
 
-    opt ユーザーが「今回の休憩だけ検知を一時解除」をクリック
-        User->>UI: 一時解除ボタンクリック
+    opt ユーザーが事前スヌーズ／一時解除をクリック
+        User->>UI: 「今回だけ解除」またはミニ盾ボタンクリック
         UI->>Guard: snoozeCurrentBreak()
         Guard->>Timer: pausedByBreakGuard==true なら resumeFromBreakGuard()
-        Note over Guard: 現休憩フェーズ (phaseSessionId) 終了まで監視停止、次休憩で自動復帰
+        Guard->>Rust: invoke("stop_break_guard_monitor") [CPU 0% スリープ]
+    end
+
+    opt ユーザーが「検知を再開する」またはミニ盾オフボタンをクリック
+        User->>UI: 検知再開ボタンクリック
+        UI->>Guard: unsnoozeCurrentBreak() [score=0 + 3秒再猶予設定]
+        Guard->>Rust: invoke("start_break_guard_monitor", { intervalMs: 1000 })
     end
 ```

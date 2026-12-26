@@ -251,9 +251,19 @@ classDiagram
         +boolean isAutoPaused
         +boolean isWarning
         +boolean isSnoozed
+        +boolean isInGracePeriod
         +number activityScore
         +number threshold
+        +number autoResumeRemainingMs
         +snoozeCurrentBreak() void
+        +unsnoozeCurrentBreak() void
+        +toggleSnoozeCurrentBreak() void
+    }
+
+    class BreakGuardIdleSample {
+        <<event payload>>
+        +number idle_ms
+        +number sampled_at_ms
     }
 
     class UseBreakGuardHook {
@@ -364,6 +374,9 @@ classDiagram
     class SettingsView {
         <<component>>
     }
+    class BreakGuardHelpModal {
+        <<component>>
+    }
 
     PresetRepository --> DbConnection : "uses getDb()"
     PresetRepository ..> Preset : "returns"
@@ -396,17 +409,19 @@ classDiagram
     App --> PresetModal : "renders"
 
     UseBreakGuardHook ..> BreakGuardController : "returns"
+    UseBreakGuardHook ..> BreakGuardIdleSample : "listens event"
     UseBreakGuardHook --> TimerController : "auto-pause / auto-resume"
     UseBreakGuardHook --> SoundModule : "break_guard_alert"
     UseBreakGuardHook --> NotificationModule : "notifyBreakGuard"
     UseWindowModeHook ..> WindowModeController : "returns"
     TimerView --> PresetBar : "renders"
     TimerView ..> TimerController : "operates"
-    TimerView ..> BreakGuardController : "displays / snoozes"
+    TimerView ..> BreakGuardController : "displays / toggles snooze"
     MiniTimerView ..> TimerController : "operates"
-    MiniTimerView ..> BreakGuardController : "displays / snoozes"
+    MiniTimerView ..> BreakGuardController : "displays / toggles snooze"
     HistoryView --> TodaySummaryCards : "renders"
     HistoryView --> SessionList : "renders"
+    SettingsView --> BreakGuardHelpModal : "opens"
     SettingsView --> SoundModule : "test chime"
     SettingsView --> NotificationModule : "test toast"
 ```

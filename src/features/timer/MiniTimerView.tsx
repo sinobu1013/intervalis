@@ -1,8 +1,11 @@
 import { useEffect, type MouseEvent } from "react";
-import { Maximize2, Pause, Play, ShieldOff } from "lucide-react";
+import { Maximize2, Pause, Play, Shield, ShieldOff } from "lucide-react";
 import { formatCountdown } from "../../lib/datetime";
 import type { TimerMode } from "../../types";
-import type { BreakGuardController } from "./useBreakGuard";
+import {
+  AUTO_RESUME_IDLE_THRESHOLD_MS,
+  type BreakGuardController,
+} from "./useBreakGuard";
 import { getModeLabel, type TimerController } from "./useTimer";
 
 interface MiniTimerViewProps {
@@ -60,10 +63,42 @@ export function MiniTimerView({
   onStartDragging,
 }: MiniTimerViewProps) {
   const theme = MINI_MODE_THEME[timer.mode];
+  const isBreakMode = timer.mode === "break" || timer.mode === "long_break";
   const isRunning = timer.status === "running";
   const isAutoPaused = breakGuard.isAutoPaused;
   const isWarning = breakGuard.isWarning;
   const isGuardAlert = isAutoPaused || isWarning;
+  // 休憩フェーズかつガードが有効であれば、警告前でもワンクリックでスヌーズ往復できるよう盾ボタンを常時出す
+  const canToggleGuard = isBreakMode && breakGuard.mode !== "off";
+
+  // 290x76 の狭小バーでも視認性を損なわず自動停止前に気づけるよう、上端 2px の極細バーで予兆を可視化する
+  const showPreWarningGauge =
+    canToggleGuard &&
+    isRunning &&
+    !breakGuard.isInGracePeriod &&
+    !breakGuard.isSnoozed &&
+    !isAutoPaused &&
+    !isWarning &&
+    breakGuard.activityScore > 0;
+
+  const preWarningPercent = Math.min(
+    100,
+    Math.max(
+      0,
+      (breakGuard.activityScore / Math.max(1, breakGuard.threshold)) * 100,
+    ),
+  );
+
+  const autoResumeSeconds = Math.ceil(breakGuard.autoResumeRemainingMs / 1000);
+  const autoResumeProgressPercent = Math.min(
+    100,
+    Math.max(
+      0,
+      ((AUTO_RESUME_IDLE_THRESHOLD_MS - breakGuard.autoResumeRemainingMs) /
+        AUTO_RESUME_IDLE_THRESHOLD_MS) *
+        100,
+    ),
+  );
 
   // Spacebar shortcut for start / pause / resume in mini mode
   useEffect(() => {
@@ -135,19 +170,42 @@ export function MiniTimerView({
       onMouseDown={handleDragMouseDown}
       title={
         isAutoPaused
-          ? "休憩中のPC操作を検知して一時停止中（手を止めて5秒で自動再開）"
+          ? `休憩中のPC操作を検知して一時停止中（手を止めてあと ${autoResumeSeconds} 秒で自動再開）`
           : isWarning
             ? "休憩時間です！手を止めてリフレッシュしましょう"
-            : undefined
+            : showPreWarningGauge
+              ? `休憩中のPC操作を検知中 (${breakGuard.activityScore}/${breakGuard.threshold})`
+              : undefined
       }
       className={`relative flex h-screen w-screen cursor-grab select-none flex-col overflow-hidden border bg-slate-950 text-slate-100 transition-colors duration-300 active:cursor-grabbing ${
         isAutoPaused
           ? "border-amber-500/90 ring-1 ring-inset ring-rose-500/40"
           : isWarning
             ? "border-amber-500/80 ring-1 ring-inset ring-amber-500/30"
-            : "border-slate-700/80"
+            : showPreWarningGauge
+              ? "border-amber-500/45"
+              : "border-slate-700/80"
       }`}
     >
+      {/* 上端 2px 極細ゲージ：通常監視中の予兆（アンバー）または自動停止中の再開進捗（エメラルド）を表示 */}
+      {(showPreWarningGauge || isAutoPaused) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-slate-900/80"
+        >
+          <div
+            className={`h-full transition-[width] ease-out ${
+              isAutoPaused
+                ? "bg-emerald-400 duration-200"
+                : "bg-amber-400 duration-300"
+            }`}
+            style={{
+              width: `${isAutoPaused ? autoResumeProgressPercent : preWarningPercent}%`,
+            }}
+          />
+        </div>
+      )}
+
       {/* Subtle Ambient Phase Glow */}
       <div
         aria-hidden="true"
@@ -179,8 +237,8 @@ export function MiniTimerView({
                     aria-hidden="true"
                     className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-rose-400"
                   />
-                  <span className="truncate font-semibold text-amber-300">
-                    休憩中・停止
+                  <span className="truncate font-semibold tabular-nums text-amber-300">
+                    停止・再開まで {autoResumeSeconds}s
                   </span>
                 </>
               ) : isWarning ? (
@@ -208,6 +266,8 @@ export function MiniTimerView({
                     <span className="text-amber-400/90">一時停止</span>
                   ) : timer.status === "idle" ? (
                     <span className="text-slate-500">待機</span>
+                  ) : canToggleGuard && breakGuard.isSnoozed ? (
+                    <span className="text-slate-500">解除中</span>
                   ) : (
                     <span className="tabular-nums text-slate-500">
                       {timer.currentCycle}/{timer.totalCycles}
@@ -229,16 +289,37 @@ export function MiniTimerView({
 
         {/* Right: Action Controls (non-draggable) */}
         <div className="flex shrink-0 items-center gap-1.5">
-          {isGuardAlert && (
+          {/* 休憩中かつガード有効時は、ドラッグ領域と干渉しないよう data-no-drag を付与して往復トグルを常時操作可能にする */}
+          {canToggleGuard && (
             <button
               type="button"
               data-no-drag="true"
-              onClick={breakGuard.snoozeCurrentBreak}
-              aria-label="今回の休憩だけ検知を一時解除"
-              title="今回の休憩だけ検知を一時解除"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 transition-colors hover:bg-amber-500/25 hover:text-amber-100"
+              onClick={breakGuard.toggleSnoozeCurrentBreak}
+              aria-label={
+                breakGuard.isSnoozed
+                  ? "PC操作検知を再開する"
+                  : "今回の休憩だけPC操作検知を一時解除"
+              }
+              title={
+                breakGuard.isSnoozed
+                  ? "PC操作検知を再開する（現在：今回の休憩のみ一時解除中）"
+                  : breakGuard.isInGracePeriod
+                    ? "今回の休憩だけPC操作検知を一時解除（現在：猶予中）"
+                    : "今回の休憩だけPC操作検知を一時解除"
+              }
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+                breakGuard.isSnoozed
+                  ? "border-slate-700/80 bg-slate-900/90 text-slate-400 hover:border-emerald-500/50 hover:bg-emerald-500/15 hover:text-emerald-200"
+                  : isGuardAlert || showPreWarningGauge
+                    ? "border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 hover:text-amber-100"
+                    : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:border-amber-500/40 hover:bg-amber-500/15 hover:text-amber-200"
+              }`}
             >
-              <ShieldOff className="h-3.5 w-3.5" />
+              {breakGuard.isSnoozed ? (
+                <ShieldOff className="h-3.5 w-3.5" />
+              ) : (
+                <Shield className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
 

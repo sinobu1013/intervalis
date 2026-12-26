@@ -22,11 +22,12 @@ flowchart TB
             SummaryCards["TodaySummaryCards.tsx (本日集計カード)"]
             SessionList["SessionList.tsx (セッション一覧)"]
             SettingsView["SettingsView.tsx (設定画面)"]
+            BreakGuardHelp["BreakGuardHelpModal.tsx (検知ロジック詳細解説モーダル)"]
         end
 
         subgraph HOOK["Hook / Domain Layer"]
             UseTimer["useTimer.ts (タイムスタンプ差分タイマー)"]
-            UseBreakGuard["useBreakGuard.ts (休憩無視検知・誤検知防止)"]
+            UseBreakGuard["useBreakGuard.ts (イベント駆動休憩無視検知・予兆・再猶予)"]
             UseWindowMode["useWindowMode.ts (ウィンドウモード・位置制御)"]
             Sound["sound.ts (Web Audio チャイム・警告音合成)"]
             Notif["notification.ts (通知ラッパー)"]
@@ -43,7 +44,8 @@ flowchart TB
 
     subgraph TAURI["Tauri v2 Runtime (Rust / src-tauri)"]
         MainRs["src/main.rs (Windows Subsystem Entry)"]
-        LibRs["src/lib.rs (プラグイン登録 + get_idle_time_ms コマンド)"]
+        LibRs["src/lib.rs (プラグイン・State・Command 登録)"]
+        BreakGuardRs["src/break_guard.rs (BreakGuardMonitorState / 単一監視スレッド / Event配信)"]
         Cap["capabilities/default.json (権限ゲート)"]
         WinAPI["Tauri Core Window API (Always on Top / Size / Drag)"]
         SqlPlugin["tauri-plugin-sql (sqlite feature / sqlx-sqlite)"]
@@ -74,6 +76,7 @@ flowchart TB
     TimerView --> PresetBar
     HistoryView --> SummaryCards
     HistoryView --> SessionList
+    SettingsView --> BreakGuardHelp
     SettingsView --> Sound
     SettingsView --> Notif
 
@@ -93,11 +96,13 @@ flowchart TB
     Conn -->|"Tauri IPC"| Cap
     Notif -->|"Tauri IPC"| Cap
     UseWindowMode -->|"Tauri IPC"| Cap
-    UseBreakGuard -->|"Tauri IPC (invoke)"| LibRs
+    UseBreakGuard -->|"Tauri IPC (start/stop invoke)"| BreakGuardRs
+    BreakGuardRs -->|"Tauri Event (break-guard:idle-sample)"| UseBreakGuard
     MainRs --> LibRs
+    LibRs --> BreakGuardRs
     LibRs --> SqlPlugin
     LibRs --> NotifPlugin
-    LibRs --> WinIdle
+    BreakGuardRs --> WinIdle
     Cap --> WinAPI
     Cap --> SqlPlugin
     Cap --> NotifPlugin
@@ -183,19 +188,20 @@ flowchart TB
 | `src/lib/db/sessionRepository.ts` | Repository | `sessions` テーブルの CRUD・集計：`createSession`, `getSessionsByDateRange`, `getTodaySessions`, `getRecentSessions`, `getTodaySummary`, `deleteSession` |
 | `src/lib/db/index.ts` | Repository バレル | `connection.ts`, `presetRepository.ts`, `sessionRepository.ts` の全公開関数を再エクスポート |
 | `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、手動一時停止と自動一時停止（`pausedByBreakGuard`）の分離、フェーズ境界ID（`phaseSessionId`）、フェーズ/サイクル遷移、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
-| `src/features/timer/useBreakGuard.ts` | Hook / ドメイン | 休憩無視検知システム（1秒ポーリング、10秒猶予期間、リーキーバケットスコア制、厳格モード自動停止＆5秒無操作自動再開、警告モード30秒クールダウン、休憩単位スヌーズ＆次休憩自動復帰） |
+| `src/features/timer/useBreakGuard.ts` | Hook / ドメイン | イベント駆動の休憩無視検知システム（`break-guard:idle-sample` 購読、Rust 監視コマンド制御、動的間隔切替 `1000ms`/`250ms`、10秒開始猶予＋3秒再猶予、リーキーバケットスコア制、厳格モード自動停止＆ライブカウントダウン付き5秒無操作自動再開、警告モード30秒クールダウン、往復スヌーズトグル） |
 | `src/features/timer/useWindowMode.ts` | Hook / ドメイン | Tauri v2 ウィンドウモード切替（通常↔最前面ミニ 290×76px）、最大化状態の解除/復元、フレーム非表示・サイズ/最小サイズ制御、`localStorage` (`intervalis_mini_position_v1`) へのミニ位置記憶とマルチモニター安全範囲検証、起動・リロード時の通常モード安全復旧 |
-| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、休憩無視警告／自動停止時の警告カラー切替・`休憩中・停止` 表示・コンパクトスヌーズボタン、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
+| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、上端 2px 予兆／再開進捗バー、自動停止中の `停止・再開まで Xs` 表示、休憩中常時操作可能な `Shield`/`ShieldOff` 往復トグル、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
 | `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム・控えめな休憩警告音合成（`unlockAudioContext`, `playChime`、3音色 `soft`/`bright`/`gentle`・`break_guard_alert`・音量制御） |
 | `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`, `notifyBreakGuard`） |
-| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、休憩無視検知バナー（自動停止・警告・スヌーズ状態）、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
+| `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、休憩無視検知コントロール（事前スヌーズバー・アンバー色予兆ゲージ・ライブカウントダウン＆進捗バー＆休憩スキップ付き自動停止バナー・警告バナー・検知再開ボタン付きスヌーズバナー）、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
 | `src/features/presets/PresetBar.tsx` | UI (プリセット) | プリセット一覧のワンクリック切替チップ、自動開始/音アイコン、編集ボタン、`+ 新規プリセット` ボタン |
 | `src/features/presets/PresetModal.tsx` | UI (モーダル) | プリセットの新規作成・編集・2段階確認付き削除モーダル、入力バリデーション、`Escape` キー閉じる制御 |
 | `src/features/history/HistoryView.tsx` | UI (履歴・分析) | `TodaySummaryCards`・Step 3 ウィジェット差し込みスロット・`本日`/`最近の履歴` 切替・`SessionList` の統合画面 |
 | `src/features/history/TodaySummaryCards.tsx` | UI (集計カード) | 本日の合計作業時間・完了した作業セッション数・本日の合計休憩時間の3枚カード表示 |
 | `src/features/history/SessionList.tsx` | UI (一覧) | セッション行のリスト表示（モードバッジ・プリセット名スナップショット・`#タグ`・時間帯・実績時間・完了/途中終了バッジ・個別削除ボタン・空状態表示） |
 | `src/features/settings/settingsStorage.ts` | ドメイン (設定) | `localStorage`（キー `intervalis_settings_v1`）への安全な読み書き：`DEFAULT_SETTINGS`, `loadSettings`, `saveSettings`, `saveLastPresetId` |
-| `src/features/settings/SettingsView.tsx` | UI (設定) | サウンド設定（有効/無効・音量・3音色・テスト再生）、Windows トースト通知設定（有効/無効・テスト送信）、休憩無視検知設定（動作モード・検知感度）、DB/バージョン情報カード |
+| `src/features/settings/SettingsView.tsx` | UI (設定) | サウンド設定（有効/無効・音量・3音色・テスト再生）、Windows トースト通知設定（有効/無効・テスト送信）、休憩無視検知設定（動作モード・検知感度・仕組み詳細解説モーダル起動）、DB/バージョン情報カード |
+| `src/features/settings/BreakGuardHelpModal.tsx` | UI (モーダル) | 休憩無視検知のプライバシー保証・32bit 無操作時間計算・3段階アルゴリズム（猶予期間・リーキーバケット漸化式と数値シミュレーション表・自動再開）を解説するスクロール可能なモーダル |
 
 ### 3.3 バックエンドソース・設定（`src-tauri/`）
 
@@ -206,7 +212,8 @@ flowchart TB
 | `src-tauri/tauri.conf.json` | Tauri 設定 | アプリ名・Identifier・ウィンドウサイズ・ビルドコマンド・バンドルアイコン定義 |
 | `src-tauri/capabilities/default.json` | 権限設定 | メインウィンドウ（`"main"`）に付与する Tauri v2 プラグイン権限一覧 |
 | `src-tauri/src/main.rs` | Rust バイナリ入口 | リリース時コンソール非表示属性設定、`intervalis_lib::run()` 呼び出し |
-| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `tauri::Builder::default()` に SQL・Notification プラグインと `get_idle_time_ms` コマンド（Win32 `GetLastInputInfo` + `GetTickCount().wrapping_sub`、非 Windows フォールバック付き）を登録してアプリを起動 |
+| `src-tauri/src/lib.rs` | Rust ライブラリ入口 | `tauri::Builder::default()` に `BreakGuardMonitorState` 状態管理、SQL・Notification プラグイン、および `break_guard` 配下の 3 コマンド（`get_idle_time_ms`, `start_break_guard_monitor`, `stop_break_guard_monitor`）を登録してアプリを起動 |
+| `src-tauri/src/break_guard.rs` | Rust 監視モジュール | `BreakGuardMonitorState`（`Arc<AtomicBool>`・`Arc<AtomicU64>` クランプ `200..=5000ms`・`Condvar` による CPU 0% 待機と即時起床・単一バックグラウンドスレッド）、Win32 `GetLastInputInfo` + `GetTickCount().wrapping_sub` によるアイドル時間算出、`break-guard:idle-sample` イベント配信、3 つの Tauri コマンド実装 |
 | `src-tauri/icons/*` | アセット | Windows（`.ico` / StoreLogo / SquareLogo）・macOS（`.icns`）・PNG アプリアイコン群 |
 
 ---
@@ -232,13 +239,15 @@ flowchart TB
 | `app.security.csp` | `null` | CSP 制限なし（標準設定） |
 | `bundle.active` / `targets` | `true` / `"all"` | バンドル生成有効・対象プラットフォームの全ターゲット |
 
-### 4.2 `src-tauri/src/lib.rs` のプラグイン・コマンド登録
+### 4.2 `src-tauri/src/lib.rs` のプラグイン・状態・コマンド登録
+- `.manage(break_guard::BreakGuardMonitorState::new())`: 休憩無視検知の単一バックグラウンド監視スレッドを管理する Tauri State を登録。
 - `.plugin(tauri_plugin_sql::Builder::default().build())`: SQLite プラグインを登録（`Cargo.toml` で `features = ["sqlite"]` を有効化）。
 - `.plugin(tauri_plugin_notification::init())`: OS ネイティブ通知プラグインを登録。
-- `.invoke_handler(tauri::generate_handler![get_idle_time_ms])`: Windows の入力アイドル時間（ミリ秒）を返す独自コマンド `get_idle_time_ms() -> Result<u64, String>` を登録。
-  - Windows 環境では `#[cfg(target_os = "windows")]` ガード下で `windows-sys` の `GetLastInputInfo` と `GetTickCount()` のみを呼び出し、`now.wrapping_sub(last_input.dwTime) as u64` で 49.7 日稼働時の `u32` オーバーフローにも安全に対応。
-  - キーボードフック（`SetWindowsHookEx` 等）やキー種別・ウィンドウ情報の取得は一切行わない。
-  - 非 Windows 環境ではコンパイルが通る `Err(...)` フォールバックを返却する。
+- `.invoke_handler(tauri::generate_handler![break_guard::get_idle_time_ms, break_guard::start_break_guard_monitor, break_guard::stop_break_guard_monitor])`:
+  - `get_idle_time_ms() -> Result<u64, String>`: 既存の単発取得コマンド（互換維持）。
+  - `start_break_guard_monitor(interval_ms: u64) -> Result<(), String>`: 単一バックグラウンド監視スレッドを起動・開始（稼働中なら `200..=5000ms` でクランプして間隔を即時更新）。指定間隔ごとに `break-guard:idle-sample` イベント（`BreakGuardIdleSample { idle_ms, sampled_at_ms }`）をフロントエンドへ配信する。
+  - `stop_break_guard_monitor()`: バックグラウンド監視を停止し、`Condvar::wait` による CPU 消費ゼロの待機状態へ戻す。
+  - Windows 環境では `#[cfg(target_os = "windows")]` ガード下で `windows-sys` の `GetLastInputInfo` と `GetTickCount()` のみを呼び出し、`now.wrapping_sub(last_input.dwTime) as u64` で 49.7 日稼働時の `u32` オーバーフローにも安全に対応。キーボードフックやキー種別・ウィンドウ情報の取得は一切行わず、非 Windows 環境でもコンパイルが通る `Err(...)` フォールバックを維持する。
 
 ### 4.3 `src-tauri/capabilities/default.json` の権限一覧
 対象ウィンドウ: `windows: ["main"]` / 識別子: `"default"`
@@ -284,7 +293,7 @@ flowchart TB
 
 ### 5.2 Step 2: 最前面ミニモード・休憩無視検知（実装済み）・システムトレイ常駐（今後）
 - **最前面ミニモード（実装済み）**: `src/features/timer/useWindowMode.ts` と `src/features/timer/MiniTimerView.tsx` により、最前面ミニモード（Always on Top / 290×76px / フレームレスドラッグ / マルチモニター安全位置復元 / `Ctrl+Shift+M`）を実装済み。`useTimer` を `App.tsx` ルートに維持したまま表示コンポーネントのみを切り替える構成としている。
-- **休憩無視検知システム（実装済み）**: `src-tauri/src/lib.rs` の `get_idle_time_ms` と `src/features/timer/useBreakGuard.ts` により、休憩中の PC 操作継続を誤検知防止アルゴリズムで検知し、厳格モード（自動一時停止＆5秒無操作自動再開）／警告のみモード（30秒クールダウン）を提供する。
+- **休憩無視検知システム（実装済み・Rust バックグラウンド監視化）**: `src-tauri/src/break_guard.rs` の単一バックグラウンド監視スレッドと `src/features/timer/useBreakGuard.ts` のイベント購読により、将来のシステムトレイ常駐（ウィンドウ非表示）時でも WebView2 の `setInterval` 間引きに影響されない安定した監視基盤を確立済み。通常 `1000ms` / 厳格自動停止中 `250ms` の動的ポーリング、予兆ゲージ、ライブカウントダウン、往復スヌーズトグル、設定画面の詳細解説モーダルを提供する。
 - **システムトレイ常駐（今後の拡張予定）**: システムトレイ常駐を追加する場合は、`src-tauri/Cargo.toml` の `tauri` 依存に `tray-icon` feature を追加し、`src-tauri/src/lib.rs` の `tauri::Builder` に `.setup(|app| { ... })` を追加してトレイアイコン・メニューを登録する。
 - **休憩無視検知の今後の拡張バックログ**:
   - オンライン会議・画面共有中のおやすみスイッチ

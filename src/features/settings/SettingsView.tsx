@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Database, ShieldAlert, Volume2 } from "lucide-react";
+import { Bell, CircleHelp, Database, ShieldAlert, Volume2 } from "lucide-react";
 import type {
   AppSettings,
   BreakGuardMode,
@@ -8,6 +8,7 @@ import type {
 } from "../../types";
 import { sendDesktopNotification } from "../timer/notification";
 import { playChime, unlockAudioContext } from "../timer/sound";
+import { BreakGuardHelpModal } from "./BreakGuardHelpModal";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -57,6 +58,7 @@ export function SettingsView({
   onUpdateSettings,
 }: SettingsViewProps) {
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+  const [breakGuardHelpOpen, setBreakGuardHelpOpen] = useState<boolean>(false);
 
   const handleTestSound = () => {
     unlockAudioContext();
@@ -215,11 +217,23 @@ export function SettingsView({
 
       {/* Break Guard Settings */}
       <section className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-6">
-        <div className="mb-3 flex items-center gap-2.5">
-          <ShieldAlert className="h-5 w-5 text-amber-400" />
-          <h2 className="text-base font-semibold text-slate-100">
-            休憩無視検知（PC操作ガード）
-          </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="h-5 w-5 text-amber-400" />
+            <h2 className="text-base font-semibold text-slate-100">
+              休憩無視検知（PC操作ガード）
+            </h2>
+          </div>
+
+          {/* 数式と具体例で検知アルゴリズム・プライバシー設計を納得できる解説モーダルを開く */}
+          <button
+            type="button"
+            onClick={() => setBreakGuardHelpOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-amber-500/50 hover:bg-amber-500/10 hover:text-amber-200"
+          >
+            <CircleHelp className="h-3.5 w-3.5 text-amber-400" />
+            <span>仕組みを詳しく見る</span>
+          </button>
         </div>
 
         <p className="mb-5 text-xs leading-relaxed text-slate-400">
@@ -284,7 +298,7 @@ export function SettingsView({
               })}
             </div>
             <p className="text-[11px] text-slate-500">
-              ※ 誤検知防止のため、休憩開始から最初の10秒間は猶予期間として検知を行いません。
+              ※ 誤検知防止のため、休憩開始から最初の10秒間（および一時解除から検知を再開した直後の3秒間）は猶予期間として検知を行いません。
             </p>
           </div>
         </div>
@@ -304,6 +318,12 @@ export function SettingsView({
           <span>Intervalis v0.1.0 (Step 1 MVP)</span>
         </div>
       </section>
+
+      {/* 休憩無視検知の詳細アルゴリズム解説モーダル */}
+      <BreakGuardHelpModal
+        isOpen={breakGuardHelpOpen}
+        onClose={() => setBreakGuardHelpOpen(false)}
+      />
     </div>
   );
 }

@@ -1,40 +1,19 @@
-#[tauri::command]
-fn get_idle_time_ms() -> Result<u64, String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::mem::size_of;
-        use windows_sys::Win32::System::SystemInformation::GetTickCount;
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-            GetLastInputInfo, LASTINPUTINFO,
-        };
-
-        let mut last_input = LASTINPUTINFO {
-            cbSize: size_of::<LASTINPUTINFO>() as u32,
-            dwTime: 0,
-        };
-
-        // Call GetLastInputInfo before GetTickCount so `now` is never behind `dwTime`.
-        let ok = unsafe { GetLastInputInfo(&mut last_input) };
-        if ok == 0 {
-            return Err("GetLastInputInfo failed".to_string());
-        }
-
-        let now = unsafe { GetTickCount() };
-        Ok(now.wrapping_sub(last_input.dwTime) as u64)
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        Err("Idle time detection is only supported on Windows".to_string())
-    }
-}
+mod break_guard;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // 休憩無視検知の単一バックグラウンド監視スレッド状態をアプリ全体で共有管理する
+        .manage(break_guard::BreakGuardMonitorState::new())
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![get_idle_time_ms])
+        // Tauri v2 の generate_handler! は定義モジュールの隠しシンボルを参照するため、
+        // 必ず `break_guard::コマンド名` のモジュール修飾パスで登録する。
+        .invoke_handler(tauri::generate_handler![
+            break_guard::get_idle_time_ms,
+            break_guard::start_break_guard_monitor,
+            break_guard::stop_break_guard_monitor
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

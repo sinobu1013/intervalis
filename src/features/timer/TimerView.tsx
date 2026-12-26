@@ -6,7 +6,9 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shield,
   ShieldAlert,
+  ShieldCheck,
   ShieldOff,
   SkipForward,
   Tag,
@@ -19,7 +21,10 @@ import {
 } from "../../lib/datetime";
 import type { DailySummary, Preset, Session, TimerMode } from "../../types";
 import { PresetBar } from "../presets/PresetBar";
-import type { BreakGuardController } from "./useBreakGuard";
+import {
+  AUTO_RESUME_IDLE_THRESHOLD_MS,
+  type BreakGuardController,
+} from "./useBreakGuard";
 import { getModeLabel, type TimerController } from "./useTimer";
 
 interface TimerViewProps {
@@ -88,7 +93,39 @@ export function TimerView({
 }: TimerViewProps) {
   const theme = MODE_THEME[timer.mode];
   const isBreakMode = timer.mode === "break" || timer.mode === "long_break";
+  const isGuardActiveForBreak = isBreakMode && breakGuard.mode !== "off";
   const isGuardAlert = breakGuard.isAutoPaused || breakGuard.isWarning;
+
+  // 休憩監視中（猶予外・スヌーズ外・未警告・未自動停止）に操作スコアが 1 以上になったら
+  // 自動停止・警告の発動前にユーザーへ気づきを与える「予兆ゲージ」を表示する
+  const showPreWarningGauge =
+    isGuardActiveForBreak &&
+    timer.status === "running" &&
+    !breakGuard.isInGracePeriod &&
+    !breakGuard.isSnoozed &&
+    !breakGuard.isAutoPaused &&
+    !breakGuard.isWarning &&
+    breakGuard.activityScore > 0;
+
+  const preWarningPercent = Math.min(
+    100,
+    Math.max(
+      0,
+      (breakGuard.activityScore / Math.max(1, breakGuard.threshold)) * 100,
+    ),
+  );
+
+  // 厳格モード自動一時停止中の残り再開秒数と進捗率（0% -> 100% へ伸び、操作で 0%・5秒へ戻る）
+  const autoResumeSeconds = Math.ceil(breakGuard.autoResumeRemainingMs / 1000);
+  const autoResumeProgressPercent = Math.min(
+    100,
+    Math.max(
+      0,
+      ((AUTO_RESUME_IDLE_THRESHOLD_MS - breakGuard.autoResumeRemainingMs) /
+        AUTO_RESUME_IDLE_THRESHOLD_MS) *
+        100,
+    ),
+  );
 
   // Spacebar shortcut for start / pause / resume when not typing in an input
   useEffect(() => {
@@ -149,7 +186,9 @@ export function TimerView({
             ? "border-amber-500/70"
             : breakGuard.isWarning
               ? "border-amber-500/50"
-              : "border-slate-800/80"
+              : showPreWarningGauge
+                ? "border-amber-500/35"
+                : "border-slate-800/80"
         }`}
       >
         {/* Ambient Phase Glow */}
@@ -203,25 +242,57 @@ export function TimerView({
           </div>
         </div>
 
-        {/* Break Guard Alert / Snooze Banners */}
+        {/* Break Guard Alert / Snooze / Pre-Snooze & Pre-Warning Controls */}
         {breakGuard.isAutoPaused ? (
           <div
             role="alert"
-            className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/55 bg-gradient-to-r from-amber-500/15 to-rose-500/15 px-4 py-3 text-amber-100"
+            className="relative mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/55 bg-gradient-to-r from-amber-500/15 to-rose-500/15 px-4 py-3.5 text-amber-100"
           >
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-              <p className="text-xs font-medium leading-relaxed">
-                休憩中のPC操作を検知して一時停止しています。手を止めて5秒待つと自動で再開します
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold leading-relaxed text-amber-100">
+                    休憩中のPC操作を検知して一時停止しています
+                  </p>
+                  <p className="text-xs tabular-nums text-amber-200/95">
+                    手を止めて自動再開まで：
+                    <strong className="ml-1 font-bold text-amber-50">
+                      あと {autoResumeSeconds} 秒
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={breakGuard.snoozeCurrentBreak}
+                  className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-500/30"
+                >
+                  今回の休憩だけ解除
+                </button>
+                <button
+                  type="button"
+                  onClick={timer.skip}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950/60 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-slate-600 hover:bg-slate-900 hover:text-slate-100"
+                >
+                  <SkipForward className="h-3.5 w-3.5" />
+                  <span>休憩をスキップして作業へ</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={breakGuard.snoozeCurrentBreak}
-              className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-500/30"
+
+            {/* 5秒連続無操作の進捗を 250ms 間隔でリアルタイム描画し、マウスが動いてリセットされたことも即座に可視化する */}
+            <div
+              aria-hidden="true"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-slate-950/75"
             >
-              今回の休憩だけ検知を一時解除
-            </button>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-[width] duration-200 ease-out"
+                style={{ width: `${autoResumeProgressPercent}%` }}
+              />
+            </div>
           </div>
         ) : breakGuard.isWarning ? (
           <div
@@ -239,15 +310,105 @@ export function TimerView({
               onClick={breakGuard.snoozeCurrentBreak}
               className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-500/30"
             >
-              今回の休憩だけ検知を一時解除
+              今回の休憩だけ解除
             </button>
           </div>
-        ) : isBreakMode && breakGuard.isSnoozed && breakGuard.mode !== "off" ? (
-          <div className="relative mt-4 flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/60 px-3.5 py-2 text-xs text-slate-400">
-            <ShieldOff className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-            <span>
-              今回の休憩はPC操作検知を一時解除しています（次の休憩で自動復帰）
-            </span>
+        ) : isGuardActiveForBreak && breakGuard.isSnoozed ? (
+          <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-700/80 bg-slate-950/60 px-3.5 py-2 text-xs text-slate-400">
+            <div className="flex items-center gap-2">
+              <ShieldOff className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span>
+                今回の休憩はPC操作検知を一時解除しています（次の休憩で自動復帰）
+              </span>
+            </div>
+            {/* 誤って解除した場合や用事が終わった場合に、同じ休憩のまま即座に監視へ戻せる往復ボタン */}
+            <button
+              type="button"
+              onClick={breakGuard.unsnoozeCurrentBreak}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-500/25"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>検知を再開する</span>
+            </button>
+          </div>
+        ) : isGuardActiveForBreak ? (
+          <div
+            className={`relative mt-4 flex flex-col gap-2 rounded-xl border px-3.5 py-2 transition-colors duration-300 ${
+              showPreWarningGauge
+                ? "border-amber-500/40 bg-amber-500/10"
+                : "border-slate-800/80 bg-slate-950/50"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                {showPreWarningGauge ? (
+                  <>
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span className="font-medium tabular-nums text-amber-200">
+                      操作を検知中 ({breakGuard.activityScore}/
+                      {breakGuard.threshold})
+                    </span>
+                    <span className="hidden text-[11px] text-amber-300/75 sm:inline">
+                      {breakGuard.mode === "strict"
+                        ? "このまま続くと一時停止します"
+                        : "このまま続くと警告を表示します"}
+                    </span>
+                  </>
+                ) : breakGuard.isInGracePeriod ? (
+                  <>
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-emerald-400/70" />
+                    <span className="text-slate-400">
+                      PC操作ガード猶予中（開始・再開直後）
+                    </span>
+                  </>
+                ) : timer.status === "running" ? (
+                  <>
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span className="text-slate-300">
+                      PC操作ガード監視中（
+                      {breakGuard.mode === "strict" ? "厳格" : "警告のみ"}）
+                    </span>
+                  </>
+                ) : timer.status === "paused" ? (
+                  <>
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <span className="text-slate-400">
+                      PC操作ガード待機中（手動一時停止中）
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <span className="text-slate-400">
+                      PC操作ガード待機中（開始で監視ON）
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* 警告が出る前でも「この休憩だけはPC作業が必要」なときに事前スヌーズできる操作ボタン */}
+              <button
+                type="button"
+                onClick={breakGuard.snoozeCurrentBreak}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition-colors hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-200"
+              >
+                <ShieldOff className="h-3 w-3" />
+                <span>今回だけ解除</span>
+              </button>
+            </div>
+
+            {/* 自動停止／警告の前に手を止めるきっかけを作る控えめなアンバー色の予兆ゲージ */}
+            {showPreWarningGauge && (
+              <div
+                aria-hidden="true"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-slate-950/80"
+              >
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-[width] duration-300 ease-out"
+                  style={{ width: `${preWarningPercent}%` }}
+                />
+              </div>
+            )}
           </div>
         ) : null}
 
