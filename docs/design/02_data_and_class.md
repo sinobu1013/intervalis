@@ -1,7 +1,7 @@
 # 02. データ設計・型/モジュール構造書
 
 対象DB: SQLite (`sqlite:intervalis.db` / Windows 実パス: `%APPDATA%\com.intervalis.app\intervalis.db`)  
-対象実装: `src/types/index.ts`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
+対象実装: `src/types/index.ts`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`, `src/features/timer/useWindowMode.ts`
 
 ---
 
@@ -115,6 +115,8 @@ erDiagram
 
 ## 3. LocalStorage 保存仕様
 
+### 3.1 アプリ共通設定（`intervalis_settings_v1`）
+
 実装ファイル: `src/features/settings/settingsStorage.ts`  
 保存キー: `"intervalis_settings_v1"`（JSON 文字列として保存）
 
@@ -127,6 +129,19 @@ erDiagram
 | `lastSelectedPresetId` | `number \| null` | `null` | `typeof === "number"` かつ `Number.isInteger` でなければ `null` | `PresetBar` でのプリセット選択時、または新規プリセット作成成功時 (`saveLastPresetId`) |
 
 - **例外時フォールバック**: `loadSettings()` での `localStorage.getItem` / `JSON.parse` 失敗時は `{ ...DEFAULT_SETTINGS }` を返却し、`saveSettings()` での書き込み失敗（ストレージ制限等）は例外を握りつぶしてアプリ動作を継続します。
+
+### 3.2 ミニモードウィンドウ位置（`intervalis_mini_position_v1`）
+
+実装ファイル: `src/features/timer/useWindowMode.ts`  
+保存キー: `"intervalis_mini_position_v1"`（JSON 文字列として保存）
+
+| プロパティ名 | TypeScript 型 | 座標系 | 読込・保存時バリデーション | 更新タイミング |
+| --- | --- | --- | --- | --- |
+| `x` | `number` | 物理ピクセル (`PhysicalPosition.x`) | `Number.isFinite` かつ `> -30000`（Windows 最小化時の `-32000` を除外）、`Math.round` で整数化 | ミニモード中のウィンドウ移動（`onMoved` 250ms デバウンス）およびミニ→通常復帰時（`outerPosition()`） |
+| `y` | `number` | 物理ピクセル (`PhysicalPosition.y`) | `Number.isFinite` かつ `> -30000`、`Math.round` で整数化 | 同上 |
+
+- **モード非永続化ポリシー**: ウィンドウモード（`"normal"` / `"mini"`）自体は `localStorage` に保存せず、起動時は常に `"normal"` で開始します（ミニモード終了後の次回起動安全性を保証）。
+- **復元時範囲検証**: `enterMiniMode()` での位置復元時は `availableMonitors()` の全接続モニター領域と照合し、該当モニターの `workArea` へクランプします。外部モニター取り外し等で画面外の場合は `currentMonitor() ?? monitors[0]` の `workArea` 右上（論理余白 `24px`）へフォールバックします。
 
 ---
 
@@ -256,6 +271,21 @@ classDiagram
         +getModeLabel(mode) string
     }
 
+    class WindowModeController {
+        +WindowMode windowMode
+        +boolean isMiniMode
+        +boolean isTransitioning
+        +enterMiniMode() Promise~void~
+        +exitMiniMode() Promise~void~
+        +toggleWindowMode() Promise~void~
+        +startDragging() Promise~void~
+    }
+
+    class UseWindowModeHook {
+        <<hook>>
+        +useWindowMode() WindowModeController
+    }
+
     class SoundModule {
         <<module>>
         +unlockAudioContext() void
@@ -287,6 +317,9 @@ classDiagram
     }
 
     class TimerView {
+        <<component>>
+    }
+    class MiniTimerView {
         <<component>>
     }
     class PresetBar {
@@ -327,16 +360,20 @@ classDiagram
     SettingsStorage ..> AppSettings : "persists"
 
     App --> UseTimerHook : "lifts timer state"
+    App --> UseWindowModeHook : "manages window mode"
     App --> PresetRepository : "loads / mutates"
     App --> SessionRepository : "loads / deletes"
     App --> SettingsStorage : "loads / saves"
     App --> TimerView : "renders"
+    App --> MiniTimerView : "renders in mini mode"
     App --> HistoryView : "renders"
     App --> SettingsView : "renders"
     App --> PresetModal : "renders"
 
+    UseWindowModeHook ..> WindowModeController : "returns"
     TimerView --> PresetBar : "renders"
     TimerView ..> TimerController : "operates"
+    MiniTimerView ..> TimerController : "operates"
     HistoryView --> TodaySummaryCards : "renders"
     HistoryView --> SessionList : "renders"
     SettingsView --> SoundModule : "test chime"

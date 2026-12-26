@@ -1,6 +1,6 @@
 # 04. 動作仕様・シーケンス設計書
 
-対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
+対象実装: `src/features/timer/useTimer.ts`, `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/sound.ts`, `src/features/timer/notification.ts`, `src/App.tsx`, `src/lib/db/*`, `src/features/settings/settingsStorage.ts`
 
 ---
 
@@ -290,3 +290,88 @@ sequenceDiagram
         Modal->>Modal: onClose()
     end
 ```
+
+---
+
+## 4. 最前面ミニモード（Always on Top）ウィンドウ制御仕様
+
+実装ファイル: `src/features/timer/useWindowMode.ts`, `src/features/timer/MiniTimerView.tsx`, `src/App.tsx`
+
+### 4.1 通常 ↔ ミニモード切替シーケンス図
+
+`useTimer` は `App.tsx` のルートで常時マウントされているため、ウィンドウモード切替時は表示コンポーネントのみが通常レイアウト ↔ `MiniTimerView` へ切り替わり、カウントダウンや計測状態は一切途切れません。また、`transitioningRef` により連打時の非同期 IPC 競合を排他制御します。
+
+```mermaid
+sequenceDiagram
+    actor User as ユーザー
+    participant App as App.tsx
+    participant Hook as useWindowMode.ts
+    participant Storage as localStorage
+    participant Win as Tauri Window API
+
+    rect rgb(30, 41, 59)
+        Note over User,Win: 通常モード -> 最前面ミニモード (enterMiniMode)
+        User->>App: ヘッダー「ミニモード」クリック / Ctrl+Shift+M
+        App->>Hook: enterMiniMode()
+        Hook->>Win: isMaximized()
+        opt wasMaximized === true
+            Hook->>Win: unmaximize() [リサイズ有効化＋非最大化境界復元]
+        end
+        Hook->>Win: innerSize() / outerPosition() / scaleFactor()
+        Hook->>Hook: normalBoundsRef へ通常サイズ・位置・最大化状態を記憶
+        Hook-->>App: setWindowMode("mini") [MiniTimerView へ先行切替]
+        Hook->>Win: setMinSize(290, 76)
+        Hook->>Win: setDecorations(false)
+        Hook->>Win: setResizable(false)
+        Hook->>Win: setSize(LogicalSize(290, 76))
+        Hook->>Win: setAlwaysOnTop(true)
+        Hook->>Storage: loadMiniPosition() ("intervalis_mini_position_v1")
+        opt 保存座標あり
+            Hook->>Win: availableMonitors() / currentMonitor()
+            Hook->>Hook: モニター内クランプまたは画面外時右上フォールバック算出
+            Hook->>Win: setPosition(safePhysicalPos)
+            opt 移動先モニターの scaleFactor が変化
+                Hook->>Win: setSize(LogicalSize(290, 76)) [異DPI補正]
+            end
+        end
+    end
+
+    rect rgb(30, 41, 59)
+        Note over User,Win: 最前面ミニモード -> 通常モード (exitMiniMode)
+        User->>App: 展開ボタンクリック / Ctrl+Shift+M
+        App->>Hook: exitMiniMode()
+        Hook->>Win: outerPosition()
+        Hook->>Storage: saveMiniPosition(x, y) [>-30000 の有効座標のみ]
+        Hook->>Win: setAlwaysOnTop(false)
+        Hook->>Win: setDecorations(true)
+        Hook->>Win: setResizable(true)
+        Hook->>Win: setSize(LogicalSize(normalWidth, normalHeight))
+        Hook->>Win: setMinSize(LogicalSize(780, 620))
+        opt normalBoundsRef.position あり
+            Hook->>Win: availableMonitors() -> 安全位置へ setPosition()
+            opt 移動後に scaleFactor が変化
+                Hook->>Win: setSize(LogicalSize(normalWidth, normalHeight))
+            end
+        end
+        opt normalBoundsRef.wasMaximized === true
+            Hook->>Win: maximize()
+        end
+        Hook-->>App: setWindowMode("normal") [通常レイアウトへ復帰]
+    end
+```
+
+### 4.2 エッジケース・安全性仕様
+
+1. **ドラッグ移動とボタンクリックの非干渉**:
+   - `MiniTimerView` ルートの `onMouseDown` で左単押し（`e.button === 0 && e.detail <= 1`）かつ `target.closest("button, a, input, textarea, select, [data-no-drag]")` に該当しない場合のみ `startDragging()` を呼び出します。
+2. **ミニモード移動位置の自動保存と最小化座標除外**:
+   - ミニモード中に `onMoved` イベントを 250ms デバウンスで監視し `intervalis_mini_position_v1` へ保存します（ミニモードのままアプリを終了しても位置を記憶）。
+   - Windows でウィンドウを最小化した際に発生する `(-32000, -32000)` 座標は `x > -30000 && y > -30000` 判定で除外し、保存データの破損を防ぎます。
+3. **マルチモニター取り外し時のフォールバック**:
+   - 復元対象座標が接続中のいずれのモニター領域にも含まれない場合は、`currentMonitor() ?? availableMonitors()[0]` の `workArea` 右上（論理余白 `24px`、Windows トースト通知の右下領域を回避）へ安全に配置します。
+4. **起動時・リロード時の安全性**:
+   - ウィンドウモード状態自体は永続化せず、初回起動時は常に `tauri.conf.json` の通常設定（`980×720`・最小 `780×620`・タイトルバーあり・最前面 OFF）で開始します。
+   - 開発時の WebView リロード等で非装飾・最前面のまま再マウントされた場合に備え、マウント時に `isDecorated()` / `isAlwaysOnTop()` / `isResizable()` を検証し、異常時は自動で通常状態へ復旧します。
+5. **非 Tauri 環境フォールバック・異常時ロールバック**:
+   - `@tauri-apps/api/core` の `isTauri()` で環境判定し、ブラウザ単体表示時は IPC を呼ばず UI 状態のみ切り替えます。
+   - `enterMiniMode()` / `exitMiniMode()` 中に Tauri API 例外が発生した場合はベストエフォートで通常ウィンドウ属性へロールバックし、操作不能状態を防ぎます。

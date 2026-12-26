@@ -8,6 +8,8 @@ export type ChimeType = "soft" | "bright" | "gentle";
 
 export type AppTab = "timer" | "history" | "settings";
 
+export type WindowMode = "normal" | "mini";
+
 export interface Preset {
   id: number;
   name: string;

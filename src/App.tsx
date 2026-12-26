@@ -3,6 +3,7 @@ import {
   AlertCircle,
   BarChart3,
   Clock,
+  PictureInPicture2,
   Settings,
   Timer as TimerIcon,
 } from "lucide-react";
@@ -14,8 +15,10 @@ import {
   saveLastPresetId,
   saveSettings,
 } from "./features/settings/settingsStorage";
+import { MiniTimerView } from "./features/timer/MiniTimerView";
 import { TimerView } from "./features/timer/TimerView";
 import { useTimer } from "./features/timer/useTimer";
+import { useWindowMode } from "./features/timer/useWindowMode";
 import { formatSummaryDurationJa } from "./lib/datetime";
 import {
   createPreset,
@@ -148,12 +151,56 @@ export function App() {
     [presets, selectedPresetId],
   );
 
-  // Keep timer lifted at App root so switching tabs never interrupts a running countdown
+  // Keep timer lifted at App root so switching tabs or window modes never interrupts a running countdown
   const timer = useTimer({
     activePreset,
     settings,
     onSessionRecorded: refreshHistory,
   });
+
+  const windowMode = useWindowMode();
+
+  const handleEnterMiniMode = useCallback(() => {
+    setPresetModalOpen(false);
+    void windowMode.enterMiniMode();
+  }, [windowMode]);
+
+  // Global shortcut: Ctrl + Shift + M toggles normal <-> mini mode (disabled while typing in inputs)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.repeat ||
+        !e.ctrlKey ||
+        !e.shiftKey ||
+        e.altKey ||
+        e.metaKey ||
+        (e.code !== "KeyM" && e.key.toLowerCase() !== "m")
+      ) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (!windowMode.isMiniMode && (loading || dbError !== null || presetModalOpen)) {
+        return;
+      }
+
+      e.preventDefault();
+      void windowMode.toggleWindowMode();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [dbError, loading, presetModalOpen, windowMode]);
 
   const handleSelectPreset = useCallback((preset: Preset) => {
     setSelectedPresetId(preset.id);
@@ -200,6 +247,18 @@ export function App() {
     },
     [refreshHistory],
   );
+
+  if (windowMode.isMiniMode) {
+    return (
+      <MiniTimerView
+        timer={timer}
+        hasActivePreset={activePreset !== null}
+        isTransitioning={windowMode.isTransitioning}
+        onExitMiniMode={() => void windowMode.exitMiniMode()}
+        onStartDragging={() => void windowMode.startDragging()}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
@@ -259,18 +318,32 @@ export function App() {
             </button>
           </nav>
 
-          {/* Compact Today's Focus Pill */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("history")}
-            className="hidden items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-900 sm:flex"
-            title="本日の作業記録を表示"
-          >
-            <Clock className="h-3.5 w-3.5 text-indigo-400" />
-            <span className="tabular-nums">
-              今日 {formatSummaryDurationJa(todaySummary.totalWorkSeconds)}
-            </span>
-          </button>
+          {/* Right Cluster: Mini Mode Toggle + Today's Focus Pill */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleEnterMiniMode}
+              disabled={windowMode.isTransitioning || loading || dbError !== null}
+              title="最前面ミニモードへ切替 (Ctrl+Shift+M)"
+              aria-label="最前面ミニモードへ切替"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-indigo-500/50 hover:bg-slate-900 hover:text-indigo-200 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <PictureInPicture2 className="h-3.5 w-3.5 text-indigo-400" />
+              <span>ミニモード</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("history")}
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-900 sm:flex"
+              title="本日の作業記録を表示"
+            >
+              <Clock className="h-3.5 w-3.5 text-indigo-400" />
+              <span className="tabular-nums">
+                今日 {formatSummaryDurationJa(todaySummary.totalWorkSeconds)}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 

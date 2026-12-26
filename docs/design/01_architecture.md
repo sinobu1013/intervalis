@@ -1,6 +1,6 @@
 # 01. システム構成・アーキテクチャ設計書
 
-対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP)  
+対象リポジトリ: `Intervalis` (`v0.1.0` / Step 1 MVP + Step 2A 最前面ミニモード)  
 識別子: `com.intervalis.app`
 
 ---
@@ -13,8 +13,9 @@
 flowchart TB
     subgraph FE["Frontend (React 19 + TypeScript / WebView2)"]
         subgraph UI["UI Layer (src/App.tsx, src/features/*)"]
-            App["App.tsx (Tab Router / State Root)"]
+            App["App.tsx (Tab/Mode Router / State Root)"]
             TimerView["TimerView.tsx (タイマー画面)"]
+            MiniTimerView["MiniTimerView.tsx (最前面ミニモードバー)"]
             PresetBar["PresetBar.tsx (プリセット切替バー)"]
             PresetModal["PresetModal.tsx (作成・編集・削除モーダル)"]
             HistoryView["HistoryView.tsx (履歴・分析画面)"]
@@ -25,6 +26,7 @@ flowchart TB
 
         subgraph HOOK["Hook / Domain Layer"]
             UseTimer["useTimer.ts (タイムスタンプ差分タイマー)"]
+            UseWindowMode["useWindowMode.ts (ウィンドウモード・位置制御)"]
             Sound["sound.ts (Web Audio チャイム合成)"]
             Notif["notification.ts (通知ラッパー)"]
             SettingsStore["settingsStorage.ts (設定永続化)"]
@@ -42,6 +44,7 @@ flowchart TB
         MainRs["src/main.rs (Windows Subsystem Entry)"]
         LibRs["src/lib.rs (tauri::Builder プラグイン登録)"]
         Cap["capabilities/default.json (権限ゲート)"]
+        WinAPI["Tauri Core Window API (Always on Top / Size / Drag)"]
         SqlPlugin["tauri-plugin-sql (sqlite feature / sqlx-sqlite)"]
         NotifPlugin["tauri-plugin-notification (tauri-winrt-notification)"]
     end
@@ -49,15 +52,18 @@ flowchart TB
     subgraph OS["OS / WebView2 Resources"]
         SQLiteFile["SQLite DB File (%APPDATA%/com.intervalis.app/intervalis.db)"]
         WinToast["Windows Toast Notification (WinRT)"]
+        WinWM["Windows Window Manager (Win32 / DPI / Monitors)"]
         WebAudio["WebView2 Web Audio API (AudioContext)"]
-        LocalStorage["WebView2 localStorage (intervalis_settings_v1)"]
+        LocalStorage["WebView2 localStorage (intervalis_settings_v1 / intervalis_mini_position_v1)"]
     end
 
     App --> TimerView
+    App --> MiniTimerView
     App --> HistoryView
     App --> SettingsView
     App --> PresetModal
     App --> UseTimer
+    App --> UseWindowMode
     App --> SettingsStore
     App --> PresetRepo
     App --> SessionRepo
@@ -72,6 +78,7 @@ flowchart TB
     UseTimer --> Notif
     UseTimer --> SessionRepo
     UseTimer --> DateTime
+    UseWindowMode --> LocalStorage
 
     PresetRepo --> Conn
     SessionRepo --> Conn
@@ -79,12 +86,15 @@ flowchart TB
 
     Conn -->|"Tauri IPC"| Cap
     Notif -->|"Tauri IPC"| Cap
+    UseWindowMode -->|"Tauri IPC"| Cap
     MainRs --> LibRs
     LibRs --> SqlPlugin
     LibRs --> NotifPlugin
+    Cap --> WinAPI
     Cap --> SqlPlugin
     Cap --> NotifPlugin
 
+    WinAPI --> WinWM
     SqlPlugin --> SQLiteFile
     NotifPlugin --> WinToast
     Sound --> WebAudio
@@ -156,14 +166,16 @@ flowchart TB
 | `src/main.tsx` | エントリ | `React.StrictMode` で `<App />` を `#root` にマウント、`index.css` 読み込み |
 | `src/index.css` | スタイル | `@import "tailwindcss";`、`color-scheme: dark`、日本語対応フォントスタック、`.tabular-nums`、ダークスクロールバー定義 |
 | `src/vite-env.d.ts` | 型参照 | `/// <reference types="vite/client" />` |
-| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、初期 DB 読み込みと前回プリセット復元、`useTimer` のリフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
-| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `AppTab`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
+| `src/App.tsx` | UI (ルート) | アプリ全体のタブ制御（`timer` / `history` / `settings`）、通常↔ミニモード切替（`useWindowMode`・`Ctrl+Shift+M`・ヘッダーボタン）、初期 DB 読み込みと前回プリセット復元、`useTimer` のリフトアップ保持、`PresetModal` 制御、DB 接続エラー画面表示 |
+| `src/types/index.ts` | 共通型定義 | `TimerMode`, `TimerStatus`, `SessionStatus`, `ChimeType`, `AppTab`, `WindowMode`, `Preset`, `PresetInput`, `Session`, `CreateSessionInput`, `DailySummary`, `AppSettings` |
 | `src/lib/datetime.ts` | ユーティリティ | `formatLocalSqlDateTime`, `getLocalDateString`, `getLocalDateRangeForToday`, `formatTimeHHMM`, `formatDateMMDD`, `formatDurationJa`, `formatSummaryDurationJa`, `formatCountdown` |
 | `src/lib/db/connection.ts` | Repository 基盤 | `getDb()` シングルトン初期化（`sqlite:intervalis.db` 接続、`PRAGMA foreign_keys = ON`、`presets`/`sessions` テーブル作成、`idx_sessions_started_at` 作成、初期プリセット2件シード） |
 | `src/lib/db/presetRepository.ts` | Repository | `presets` テーブルの CRUD：`getAllPresets`, `getPresetById`, `createPreset`, `updatePreset`, `deletePreset` |
 | `src/lib/db/sessionRepository.ts` | Repository | `sessions` テーブルの CRUD・集計：`createSession`, `getSessionsByDateRange`, `getTodaySessions`, `getRecentSessions`, `getTodaySummary`, `deleteSession` |
 | `src/lib/db/index.ts` | Repository バレル | `connection.ts`, `presetRepository.ts`, `sessionRepository.ts` の全公開関数を再エクスポート |
 | `src/features/timer/useTimer.ts` | Hook / ドメイン | タイムスタンプ差分カウントダウン、一時停止時間除外の実績計測、フェーズ/サイクル遷移（`getPhaseDurationMinutes`, `getNextPhase`, `getModeLabel`）、完了時チャイム＆通知＆SQLite自動保存、途中終了記録 |
+| `src/features/timer/useWindowMode.ts` | Hook / ドメイン | Tauri v2 ウィンドウモード切替（通常↔最前面ミニ 290×76px）、最大化状態の解除/復元、フレーム非表示・サイズ/最小サイズ制御、`localStorage` (`intervalis_mini_position_v1`) へのミニ位置記憶とマルチモニター安全範囲検証、起動・リロード時の通常モード安全復旧 |
+| `src/features/timer/MiniTimerView.tsx` | UI (ミニモード) | 290×76px フレームレス最前面コンパクトバー（フェーズ色インジケータ、下端極細プログレスバー、`tabular-nums` 残り時間、再生/一時停止＋`Space` キー、通常モード復帰ボタン、ボタン領域除外ドラッグ移動） |
 | `src/features/timer/sound.ts` | ドメイン (音声) | Web Audio API による電子チャイム合成（`unlockAudioContext`, `playChime`、3音色 `soft`/`bright`/`gentle`・音量制御） |
 | `src/features/timer/notification.ts` | ドメイン (通知) | `@tauri-apps/plugin-notification` ラッパー（`sendDesktopNotification`, `notifyPhaseComplete`） |
 | `src/features/timer/TimerView.tsx` | UI (タイマー) | `PresetBar` 配置、モード切替、サイクルドット、SVG 円形プログレス＆カウントダウン、任意タグ入力、操作ボタン、スペースキー制御、本日の記録ストリップ |
@@ -220,7 +232,25 @@ flowchart TB
 
 | 権限識別子 | 対象プラグイン | 許可される操作と利用箇所 |
 | --- | --- | --- |
-| `core:default` | Tauri Core | ウィンドウ・イベントなど Tauri コアの基本操作 |
+| `core:default` | Tauri Core | ウィンドウ・イベントなど Tauri コアの基本操作（`onMoved` のイベント購読および読み取り系ウィンドウ API を包含） |
+| `core:window:allow-set-always-on-top` | Tauri Core Window | `setAlwaysOnTop(true/false)` による最前面固定の切替（`useWindowMode.ts`） |
+| `core:window:allow-set-size` | Tauri Core Window | `setSize(LogicalSize)` によるミニサイズ（290×76）および通常サイズ復元（`useWindowMode.ts`） |
+| `core:window:allow-set-min-size` | Tauri Core Window | `setMinSize(LogicalSize)` によるミニ最小サイズ変更・通常最小サイズ（780×620）復元（`useWindowMode.ts`） |
+| `core:window:allow-set-resizable` | Tauri Core Window | `setResizable(false/true)` によるミニモードのリサイズ禁止・通常復帰（`useWindowMode.ts`） |
+| `core:window:allow-set-decorations` | Tauri Core Window | `setDecorations(false/true)` によるタイトルバー非表示・復元（`useWindowMode.ts`） |
+| `core:window:allow-start-dragging` | Tauri Core Window | `startDragging()` によるフレームレスミニバーのドラッグ移動（`useWindowMode.ts` / `MiniTimerView.tsx`） |
+| `core:window:allow-set-position` | Tauri Core Window | `setPosition(PhysicalPosition)` によるミニ位置・通常位置の安全な復元（`useWindowMode.ts`） |
+| `core:window:allow-maximize` | Tauri Core Window | `maximize()` による通常モード復帰時の最大化状態復元（`useWindowMode.ts`） |
+| `core:window:allow-unmaximize` | Tauri Core Window | `unmaximize()` によるミニ化前の最大化解除（`useWindowMode.ts`） |
+| `core:window:allow-inner-size` | Tauri Core Window | `innerSize()` による通常ウィンドウサイズ一時記憶（明示登録、`core:default` にも包含） |
+| `core:window:allow-outer-position` | Tauri Core Window | `outerPosition()` による通常位置記憶・ミニ位置保存（明示登録、`core:default` にも包含） |
+| `core:window:allow-is-maximized` | Tauri Core Window | `isMaximized()` による切替前の最大化状態判定（明示登録、`core:default` にも包含） |
+| `core:window:allow-is-decorated` | Tauri Core Window | `isDecorated()` による起動・リロード時の通常状態検証（明示登録、`core:default` にも包含） |
+| `core:window:allow-is-always-on-top` | Tauri Core Window | `isAlwaysOnTop()` による起動・リロード時の通常状態検証（明示登録、`core:default` にも包含） |
+| `core:window:allow-is-resizable` | Tauri Core Window | `isResizable()` による起動・リロード時の通常状態検証（明示登録、`core:default` にも包含） |
+| `core:window:allow-scale-factor` | Tauri Core Window | `scaleFactor()` による論理/物理サイズ変換・異DPIモニター補正（明示登録、`core:default` にも包含） |
+| `core:window:allow-available-monitors` | Tauri Core Window | `availableMonitors()` によるマルチモニター安全範囲検証（明示登録、`core:default` にも包含） |
+| `core:window:allow-current-monitor` | Tauri Core Window | `currentMonitor()` による画面外時のフォールバック配置先決定（明示登録、`core:default` にも包含） |
 | `sql:default` | `tauri-plugin-sql` | 基本の読み取り・接続権限バンドル（`load` / `select` / `close` を包含） |
 | `sql:allow-load` | `tauri-plugin-sql` | `Database.load("sqlite:intervalis.db")` の実行（`connection.ts`） |
 | `sql:allow-select` | `tauri-plugin-sql` | `db.select(...)` による `SELECT` クエリ実行（`connection.ts`, `presetRepository.ts`, `sessionRepository.ts`） |
@@ -239,10 +269,9 @@ flowchart TB
 - **DB クエリ拡張箇所**: `src/lib/db/sessionRepository.ts` に既存の `getSessionsByDateRange(startLocal, endLocal)` と `sessions(started_at)` のインデックス `idx_sessions_started_at` が用意されています。日別/週別集計・タグ別集計・継続ヒートマップ用のクエリ関数を `sessionRepository.ts` に追加し、`src/lib/db/index.ts` から再エクスポートするだけで各ウィジェットから独立呼び出しできます。
 - **予約済みデータカラム**: `sessions` テーブルには `category_tag`（タイマー画面から既に任意入力・保存可能）と `memo`（現在空文字 `""` を保存、将来的に振り返りメモ入力 UI を追加可能）を確保済みです。
 
-### 5.2 Step 2: システムトレイ常駐・最前面ミニウィンドウ（Always on Top）
-- **Rust 側差し込み箇所**: `src-tauri/Cargo.toml` の `tauri` 依存に `tray-icon` feature を追加し、`src-tauri/src/lib.rs` の `tauri::Builder` に `.setup(|app| { ... })` を追加してトレイアイコン・メニューを登録します。
-- **権限差し込み箇所**: 最前面固定やウィンドウサイズ切替をフロントエンドから制御する場合は、`src-tauri/capabilities/default.json` に `core:window:allow-set-always-on-top` 等のウィンドウ権限を追加します。
-- **タイマー状態の独立性**: `useTimer` は既に `src/App.tsx` のルートで保持されているため、ミニウィンドウ表示モードへレイアウトを切り替えてもカウントダウン状態はそのまま維持されます。
+### 5.2 Step 2: 最前面ミニモード（実装済み: Step 2A）・システムトレイ常駐（今後: Step 2B）
+- **Step 2A（実装済み）**: `src/features/timer/useWindowMode.ts` と `src/features/timer/MiniTimerView.tsx` により、最前面ミニモード（Always on Top / 290×76px / フレームレスドラッグ / マルチモニター安全位置復元 / `Ctrl+Shift+M`）を実装済み。`useTimer` を `App.tsx` ルートに維持したまま表示コンポーネントのみを切り替える構成としている。
+- **Step 2B（今後の拡張予定）**: システムトレイ常駐を追加する場合は、`src-tauri/Cargo.toml` の `tauri` 依存に `tray-icon` feature を追加し、`src-tauri/src/lib.rs` の `tauri::Builder` に `.setup(|app| { ... })` を追加してトレイアイコン・メニューを登録する。
 
 ### 5.3 将来のスキーマ変更（マイグレーション）
 - 現在は `src/lib/db/connection.ts` にて `CREATE TABLE IF NOT EXISTS` による起動時自動初期化を行っています。

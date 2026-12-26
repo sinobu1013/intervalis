@@ -1,6 +1,6 @@
 # 03. 画面遷移・画面仕様書
 
-対象実装: `src/App.tsx`, `src/features/timer/TimerView.tsx`, `src/features/presets/PresetBar.tsx`, `src/features/presets/PresetModal.tsx`, `src/features/history/HistoryView.tsx`, `src/features/history/TodaySummaryCards.tsx`, `src/features/history/SessionList.tsx`, `src/features/settings/SettingsView.tsx`
+対象実装: `src/App.tsx`, `src/features/timer/TimerView.tsx`, `src/features/timer/MiniTimerView.tsx`, `src/features/timer/useWindowMode.ts`, `src/features/presets/PresetBar.tsx`, `src/features/presets/PresetModal.tsx`, `src/features/history/HistoryView.tsx`, `src/features/history/TodaySummaryCards.tsx`, `src/features/history/SessionList.tsx`, `src/features/settings/SettingsView.tsx`
 
 ---
 
@@ -14,10 +14,11 @@ flowchart LR
     Boot -->|"DB接続エラー (dbError != null)"| DbErr["DB接続エラー表示 (Tauri起動案内)"]
     Boot -->|"初期化成功 (loading=false)"| Root
 
-    subgraph Root["App.tsx (useTimer 状態を常時保持)"]
-        Header["共通ヘッダー (タイマー / 履歴・分析 / 設定 / 今日バッジ)"]
+    subgraph Root["App.tsx (useTimer・useWindowMode 状態を常時保持)"]
+        Header["共通ヘッダー (タイマー / 履歴・分析 / 設定 / ミニモード / 今日バッジ)"]
 
         Timer["TimerView (タイマー画面 + PresetBar)"]
+        Mini["MiniTimerView (最前面ミニモード 290x76)"]
         History["HistoryView (履歴・分析画面)"]
         Settings["SettingsView (設定画面)"]
 
@@ -29,6 +30,8 @@ flowchart LR
     end
 
     Header -->|"タイマータブ"| Timer
+    Header -->|"ミニモードボタン / Ctrl+Shift+M"| Mini
+    Mini -->|"展開ボタン / Ctrl+Shift+M"| Header
     Header -->|"履歴・分析タブ / 今日バッジ"| History
     Header -->|"設定タブ"| Settings
 
@@ -61,6 +64,7 @@ flowchart LR
 | `タイマー` タブボタン | `activeTab === "timer"` でアクティブ強調 | クリック | `setActiveTab("timer")` |
 | `履歴・分析` タブボタン | `activeTab === "history"` でアクティブ強調 | クリック | `setActiveTab("history")` |
 | `設定` タブボタン | `activeTab === "settings"` でアクティブ強調 | クリック | `setActiveTab("settings")` |
+| `ミニモード` 切替ボタン | `windowMode.isTransitioning \|\| loading \|\| dbError !== null` のとき無効 | クリック / `Ctrl+Shift+M` | `PresetModal` を閉じて `windowMode.enterMiniMode()` を実行 |
 | 今日の集中バッジ | `formatSummaryDurationJa(todaySummary.totalWorkSeconds)`（`sm:` 幅 640px 以上のみ表示） | クリック | `setActiveTab("history")` |
 
 ---
@@ -229,3 +233,31 @@ flowchart LR
 | 各トグル・スライダー・音色ボタン変更 | `onUpdateSettings(partial)` → React 状態更新と同時に `saveSettings()` で `localStorage` (`intervalis_settings_v1`) へ即時保存 |
 | `チャイムをテスト再生` クリック | `unlockAudioContext()` 実行後、`playChime("work_complete", { volume: Math.max(0.1, settings.volume), chimeType: settings.chimeType })` を再生 |
 | `テスト通知を送信` クリック | `sendDesktopNotification("Intervalis — テスト通知", "Windows トースト通知は正常に動作しています。")` を実行し、戻り値（`true`/`false`）に応じて `notifFeedback` を更新 |
+
+---
+
+### 3.6 `MiniTimerView`（`src/features/timer/MiniTimerView.tsx`）
+
+- **ウィンドウ論理サイズ**: 幅 `290px` × 高さ `76px`（フレームレス `setDecorations(false)`、リサイズ不可 `setResizable(false)`、常時最前面 `setAlwaysOnTop(true)`）。
+- **フェーズ別テーマ配色（`MINI_MODE_THEME`）**: `TimerView` と統一（`work`: Indigo / `break`: Emerald / `long_break`: Violet）。
+
+#### 表示項目一覧
+
+| 要素名 | 表示データ元 | 条件付き表示・スタイル |
+| --- | --- | --- |
+| 縦型カラーインジケータバー | `timer.mode` | 左端に `h-9 w-1 rounded-full` のフェーズ色バーを常時表示 |
+| フェーズドット・ラベル・状態 | `timer.mode`, `timer.status`, `timer.currentCycle`, `timer.totalCycles` | 実行中のみドットが `animate-pulse`。ラベルは `作業`/`短休憩`/`長休憩`。補足表示は `paused`: `一時停止`、`idle`: `待機`、`running`: `{currentCycle}/{totalCycles}` |
+| 残り時間 | `formatCountdown(timer.remainingMs)` | `text-[28px] font-semibold leading-none tabular-nums` で等幅表示 |
+| 再生 / 一時停止トグルボタン | `timer.status`, `hasActivePreset` | `running` 時は `Pause`（`slate-800`）、`idle`/`paused` 時は `Play`（フェーズ色 CTA）。`!hasActivePreset && status === "idle"` 時は `disabled` |
+| 通常モードへ戻るボタン (`Maximize2`) | `isTransitioning` | `isTransitioning === true` の間 `disabled` |
+| 下端極細プログレスバー | `timer.progress` (`0..1`) | 高さ `3px`、幅 `0%..100%` のフェーズ色バーをウィンドウ下端に常時表示 |
+
+#### ユーザー操作・イベント一覧
+
+| 操作 / キー | 入力制約・条件 | 実行される処理 |
+| --- | --- | --- |
+| ボタン以外の領域を左ドラッグ (`onMouseDown`) | `e.button === 0 && e.detail <= 1` かつ `target.closest("button, a, input, textarea, select, [data-no-drag]")` が null | `e.preventDefault()` のうえ `windowMode.startDragging()` でウィンドウ移動を開始 |
+| 再生 / 一時停止ボタンクリック | `hasActivePreset \|\| status !== "idle"` | `running`→`pause()`、`paused`→`resume()`、`idle`→`start()` |
+| 通常モードへ戻るボタンクリック | `!isTransitioning` | `windowMode.exitMiniMode()` で通常ウィンドウへ復帰 |
+| `Space` キー押下 | `!e.repeat`・修飾キーなし・フォーカス対象が `INPUT` / `TEXTAREA` / `SELECT` / `BUTTON` / `isContentEditable` 以外 | `e.preventDefault()` のうえ `idle`→`start()`、`running`→`pause()`、`paused`→`resume()` |
+| `Ctrl + Shift + M` 押下 | `!e.repeat`・フォーカス対象が入力欄以外（`App.tsx` で捕捉） | `e.preventDefault()` のうえ `windowMode.toggleWindowMode()` で通常モードへ復帰 |
